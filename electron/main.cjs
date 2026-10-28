@@ -2,6 +2,13 @@ const { app, BrowserWindow, ipcMain, globalShortcut } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 
+// Linux & DGX server compatibility flags
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('no-sandbox');
+  app.commandLine.appendSwitch('disable-gpu-sandbox');
+  app.commandLine.appendSwitch('disable-dev-shm-usage');
+}
+
 let mainWindow;
 let pythonProcess = null;
 
@@ -105,12 +112,19 @@ function startPythonBackend() {
   });
 
   req.on('error', () => {
-    // Port 8088 is free, spawn backend process (cross-platform Linux/Windows)
+    // Port 8088 is free, spawn backend process (cross-platform Linux/DGX/Windows)
     const isWindows = process.platform === 'win32';
-    const venvPython = isWindows 
+    const venvDgx = path.join(__dirname, '../.venv-dgx/bin/python');
+    const venvLocal = isWindows 
       ? path.join(__dirname, '../.venv/Scripts/python.exe')
       : path.join(__dirname, '../.venv/bin/python');
-    const pythonExecutable = require('fs').existsSync(venvPython) ? venvPython : (isWindows ? 'python' : 'python3');
+    
+    let pythonExecutable = isWindows ? 'python' : 'python3';
+    if (require('fs').existsSync(venvDgx)) {
+      pythonExecutable = venvDgx;
+    } else if (require('fs').existsSync(venvLocal)) {
+      pythonExecutable = venvLocal;
+    }
     const backendScript = path.join(__dirname, '../backend/api_server.py');
     const projectRoot = path.join(__dirname, '..');
 
