@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  sovereign-workbench:
+    build:
+      context: .
+      dockerfile: Dockerfile.dgx
+    container_name: sovereign_dgx_spark
+    restart: unless-stopped
+    ports:
+      - "8088:8088"   # FastAPI Sovereign Kernel & SCADA
+      - "3000:3000"   # Production Web UI
+      - "4040:4040"   # Apache Spark Job UI
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - SPARK_LOCAL_IP=127.0.0.1
+      - SPARK_DRIVER_MEMORY=16g
+      - SPARK_EXECUTOR_MEMORY=32g
+    volumes:
+      - ./data:/workspace/data
+      - ./models:/workspace/models
+      - ./logs:/workspace/logs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ipc: host
+    shm_size: '32gb'

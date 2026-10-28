@@ -1,0 +1,59 @@
+# ═════════════════════════════════════════════════════════════════
+# SOVEREIGN INDUSTRIAL WORKBENCH — NVIDIA DGX CONTAINER SPECIFICATION
+# Multi-Stage Build: Node.js 20 (Vite) + CUDA 12.4 Development Base
+# ═════════════════════════════════════════════════════════════════
+
+# Stage 1: Build Frontend Assets
+FROM node:20-bullseye-slim AS frontend-builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --silent
+COPY . .
+RUN npx vite build
+
+# Stage 2: NVIDIA DGX CUDA Runtime + OpenJDK 17 + Python 3.11
+FROM nvidia/cuda:12.4.1-devel-ubuntu22.04 AS runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV PATH="/usr/lib/jvm/java-17-openjdk-amd64/bin:${PATH}"
+
+# Install System Utilities & OpenJDK for Apache Spark
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-dev \
+    openjdk-17-jdk-headless \
+    git \
+    curl \
+    build-essential \
+    cmake \
+    libsqlite3-dev \
+    libopenblas-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+# Install PyTorch with CUDA 12.4 wheel
+RUN pip3 install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip3 install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+
+# Install DGX & Spark Python Requirements
+COPY requirements-dgx.txt .
+RUN pip3 install --no-cache-dir -r requirements-dgx.txt
+
+# Copy Project Files
+COPY . /workspace
+COPY --from=frontend-builder /app/dist /workspace/dist
+
+# Initialize Directories
+RUN mkdir -p /workspace/data/demo_db \
+             /workspace/data/spark_warehouse \
+             /workspace/logs \
+             /workspace/models
+
+EXPOSE 8088 3000 4040
+
+# Startup Command
+CMD ["python3", "-m", "uvicorn", "backend.api_server:app", "--host", "0.0.0.0", "--port", "8088"]

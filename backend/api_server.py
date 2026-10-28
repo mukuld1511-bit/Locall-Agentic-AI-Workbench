@@ -234,13 +234,161 @@ def api_switch_role(data: Dict[str, str], request: Request):
 
 @app.get("/api/system/status")
 def get_system_status():
+    from backend.app.core.hardware import detect_local_hardware
+    from backend.app.core.pipeline_optimizer import get_current_optimizer_plan
+    hw = detect_local_hardware()
     return {
         "status": "online",
         "vram_used_mb": mm.get_current_vram_used(),
         "vram_budget_mb": mm.vram_budget_mb,
         "active_user": CURRENT_ACTIVE_USER,
         "active_workers": list(mm.active_workers.keys()),
+        "hardware": hw.to_dict(),
+        "optimizer": get_current_optimizer_plan(),
     }
+
+@app.get("/api/hardware/detect")
+def get_hardware_detection():
+    from backend.app.core.hardware import detect_local_hardware
+    hw = detect_local_hardware()
+    return {"status": "ok", "hardware": hw.to_dict()}
+
+@app.post("/api/hardware/optimize")
+def run_pipeline_optimizer(payload: Optional[Dict[str, Any]] = None):
+    from backend.app.core.pipeline_optimizer import OPTIMIZER
+    task_type = (payload or {}).get("task_type", "industrial_sovereign_pipeline")
+    plan = OPTIMIZER.profile_and_optimize(task_type=task_type, apply_to_runtime=True)
+    return {"status": "ok", "optimization_plan": plan.to_dict()}
+
+@app.get("/api/hardware/optimization-plan")
+def get_pipeline_optimization_plan():
+    from backend.app.core.pipeline_optimizer import get_current_optimizer_plan
+    plan = get_current_optimizer_plan()
+    return {"status": "ok", "optimization_plan": plan}
+
+@app.get("/neural-graph")
+def get_neural_graph_page():
+    from fastapi.responses import HTMLResponse
+    graph_file = ROOT_DIR / "neural_workflow_graph.html"
+    if graph_file.exists():
+        return HTMLResponse(content=graph_file.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>Neural graph file not found</h1>", status_code=404)
+
+
+AVAILABLE_MODEL_CATALOG = [
+    {
+        "model_id": "qwen2.5-0.5b",
+        "model_name": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+        "worker_type": "organizer_light",
+        "provider": "Alibaba Cloud",
+        "size_gb": 0.45,
+        "vram_required_mb": 950,
+        "ram_required_mb": 2048,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "CPU_ONLY / 4GB Laptop",
+        "capabilities": ["fast_intent", "routing", "compact_summarization"],
+        "license": "Apache-2.0",
+        "description": "Ultra-lightweight edge reasoning model. Runs fast on any standard CPU or 4GB GPU."
+    },
+    {
+        "model_id": "llama-3.2-1b",
+        "model_name": "Llama-3.2-1B-Instruct-Q4_K_M",
+        "worker_type": "edge_general",
+        "provider": "Meta AI",
+        "size_gb": 0.85,
+        "vram_required_mb": 1400,
+        "ram_required_mb": 2048,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "4GB - 8GB Laptop",
+        "capabilities": ["general_chat", "task_extraction", "multilingual"],
+        "license": "Llama 3.2 Community",
+        "description": "Meta's official high-efficiency on-device model for edge instruction following."
+    },
+    {
+        "model_id": "deepseek-r1-distill-1.5b",
+        "model_name": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M",
+        "worker_type": "reasoning_light",
+        "provider": "DeepSeek AI",
+        "size_gb": 1.15,
+        "vram_required_mb": 1800,
+        "ram_required_mb": 3072,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "4GB - 8GB GPU",
+        "capabilities": ["chain_of_thought", "math_proof", "root_cause_analysis"],
+        "license": "MIT",
+        "description": "DeepSeek's distilled chain-of-thought reasoner for engineering math and diagnostics."
+    },
+    {
+        "model_id": "qwen2.5-3b-instruct",
+        "model_name": "Qwen2.5-3B-Instruct-Q4_K_M",
+        "worker_type": "general",
+        "provider": "Alibaba Cloud",
+        "size_gb": 2.10,
+        "vram_required_mb": 3200,
+        "ram_required_mb": 4096,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "8GB Consumer GPU (Recommended)",
+        "capabilities": ["reasoning", "summarization", "synthesis", "audit_notes"],
+        "license": "Apache-2.0",
+        "description": "High-accuracy general industrial intelligence workhorse with low memory footprint."
+    },
+    {
+        "model_id": "qwen2.5-coder-3b",
+        "model_name": "Qwen2.5-Coder-3B-Instruct-Q4_K_M",
+        "worker_type": "coding",
+        "provider": "Alibaba Cloud",
+        "size_gb": 2.05,
+        "vram_required_mb": 3000,
+        "ram_required_mb": 4096,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "8GB Consumer GPU (Recommended)",
+        "capabilities": ["python", "engineering_math", "api510_calc", "data_processing"],
+        "license": "Apache-2.0",
+        "description": "API 510 formula evaluation, Python sandbox scripting, and algorithm optimization."
+    },
+    {
+        "model_id": "gemma-3-4b-it",
+        "model_name": "Gemma-3-4B-IT-Q4_K_M",
+        "worker_type": "document",
+        "provider": "Google DeepMind",
+        "size_gb": 2.60,
+        "vram_required_mb": 3600,
+        "ram_required_mb": 4096,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "8GB Consumer GPU (Recommended)",
+        "capabilities": ["rag_synthesis", "sop_comparison", "table_extraction"],
+        "license": "Gemma Terms of Use",
+        "description": "Google's state-of-the-art document QA and industrial RAG compliance engine."
+    },
+    {
+        "model_id": "deepseek-r1-distill-7b",
+        "model_name": "DeepSeek-R1-Distill-Qwen-7B-Q4_K_M",
+        "worker_type": "pro_reasoning",
+        "provider": "DeepSeek AI",
+        "size_gb": 4.50,
+        "vram_required_mb": 5800,
+        "ram_required_mb": 8192,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "12GB - 16GB GPU",
+        "capabilities": ["complex_root_cause", "advanced_physics", "deterministic_fault_tree"],
+        "license": "MIT",
+        "description": "Professional 7B reasoning engine for complex industrial process failure analysis."
+    },
+    {
+        "model_id": "qwen2.5-coder-7b",
+        "model_name": "Qwen2.5-Coder-7B-Instruct-Q4_K_M",
+        "worker_type": "pro_coding",
+        "provider": "Alibaba Cloud",
+        "size_gb": 4.60,
+        "vram_required_mb": 6000,
+        "ram_required_mb": 8192,
+        "quantization": "Q4_K_M",
+        "recommended_tier": "12GB - 16GB GPU",
+        "capabilities": ["scada_plc_code", "c_cpp_firmware", "ast_safety_audit"],
+        "license": "Apache-2.0",
+        "description": "High-tier code generation and verification engine for PLC / SCADA control logic."
+    }
+]
 
 @app.get("/api/models")
 def list_models():
@@ -249,6 +397,123 @@ def list_models():
 @app.get("/api/models/metrics")
 def model_metrics():
     return {"metrics": mm.metrics}
+
+@app.get("/api/models/catalog")
+def get_model_catalog():
+    installed_types = {w["worker_type"].lower() for w in mm.registry.list_workers()}
+    installed_names = {w["model_name"].lower() for w in mm.registry.list_workers()}
+    catalog = []
+    for item in AVAILABLE_MODEL_CATALOG:
+        is_inst = (item["worker_type"].lower() in installed_types) or (item["model_name"].lower() in installed_names)
+        catalog.append({**item, "is_installed": is_inst})
+    return {"catalog": catalog}
+
+@app.post("/api/models/load")
+def load_model_worker(payload: Dict[str, Any]):
+    worker_type = payload.get("worker_type", "").strip()
+    if not worker_type:
+        return JSONResponse({"status": "error", "message": "worker_type is required"}, status_code=400)
+    success = mm.load_worker(worker_type)
+    return {
+        "status": "ok" if success else "failed",
+        "worker_type": worker_type,
+        "is_loaded": mm.is_loaded(worker_type),
+        "vram_used_mb": mm.get_current_vram_used(),
+        "models": mm.registry.list_workers()
+    }
+
+@app.post("/api/models/unload")
+def unload_model_worker(payload: Dict[str, Any]):
+    worker_type = payload.get("worker_type", "").strip()
+    if not worker_type:
+        return JSONResponse({"status": "error", "message": "worker_type is required"}, status_code=400)
+    success = mm.unload_worker(worker_type)
+    return {
+        "status": "ok" if success else "failed",
+        "worker_type": worker_type,
+        "is_loaded": mm.is_loaded(worker_type),
+        "vram_used_mb": mm.get_current_vram_used(),
+        "models": mm.registry.list_workers()
+    }
+
+@app.post("/api/models/remove")
+def remove_model_worker(payload: Dict[str, Any]):
+    worker_type = payload.get("worker_type", "").strip()
+    if not worker_type:
+        return JSONResponse({"status": "error", "message": "worker_type is required"}, status_code=400)
+    if worker_type.lower() == "organizer":
+        return JSONResponse({"status": "error", "message": "Cannot remove essential Sovereign Organizer worker"}, status_code=400)
+    
+    # 1. Unload if active in VRAM
+    mm.unload_worker(worker_type)
+    # 2. Remove from registry
+    removed = mm.registry.remove_worker(worker_type)
+    return {
+        "status": "ok" if removed else "not_found",
+        "worker_type": worker_type,
+        "message": f"Worker '{worker_type}' successfully removed from workbench grid.",
+        "models": mm.registry.list_workers()
+    }
+
+@app.post("/api/models/pull")
+def pull_or_add_model(payload: Dict[str, Any]):
+    from model_manager.registry import WorkerModelDefinition
+    from model_manager.adapters.mock_dev_adapter import MockDevAdapter
+    
+    model_id = payload.get("model_id", "").strip()
+    worker_type = payload.get("worker_type", "").strip()
+    model_name = payload.get("model_name", "").strip() or model_id
+    vram_mb = int(payload.get("vram_required_mb", 3000))
+    ram_mb = int(payload.get("ram_required_mb", 4096))
+    capabilities = payload.get("capabilities", ["general_reasoning"])
+    license_str = payload.get("license", "Open-Source")
+    
+    if not worker_type:
+        worker_type = f"worker_{uuid.uuid4().hex[:6]}"
+        
+    # Register with adapter
+    adapter = MockDevAdapter(
+        worker_type=worker_type,
+        model_name=model_name,
+        vram_mb=vram_mb,
+        ram_mb=ram_mb
+    )
+    
+    defn = WorkerModelDefinition(
+        worker_type=worker_type,
+        model_name=model_name,
+        file_path=f"models/{worker_type}/{model_name.lower()}.gguf",
+        license=license_str,
+        capabilities=capabilities,
+        vram_required_mb=vram_mb,
+        ram_required_mb=ram_mb,
+        adapter=adapter
+    )
+    mm.registry.register_worker(defn)
+    return {
+        "status": "ok",
+        "message": f"Model '{model_name}' successfully added to workbench grid.",
+        "worker_type": worker_type,
+        "models": mm.registry.list_workers()
+    }
+
+@app.post("/api/models/auto-tune")
+def auto_tune_models_for_hardware():
+    from backend.app.core.pipeline_optimizer import OPTIMIZER
+    plan = OPTIMIZER.profile_and_optimize(task_type="industrial_sovereign_pipeline", apply_to_runtime=True)
+    return {
+        "status": "ok",
+        "message": f"Workbench successfully auto-tuned for {plan.hardware_tier} ({plan.hardware_device})",
+        "optimization_plan": plan.to_dict(),
+        "models": mm.registry.list_workers()
+    }
+
+@app.get("/api/spark/status")
+def get_spark_status():
+    from backend.app.core.spark_gateway import SPARK
+    return SPARK.get_spark_status()
+
+
 
 # ─── Uploads & Attachments (Zero-Dependency Base64/Raw Upload) ───
 

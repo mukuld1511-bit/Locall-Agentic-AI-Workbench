@@ -64,9 +64,29 @@ MAX_WORK_FINISH.sh
 FINISH_EMPLOYEE_ADMIN.sh
 PHASE2_FINISH.sh
 
-# Office temporary lock files
+# Office & PDF Documents (Large Binaries)
+*.docx
+*.doc
+*.pdf
+*.pptx
+*.xlsx
 ~$*.docx
 ~$*.xlsx
 ~$*.pptx
 *.tmp
 ~*.tmp
+*.zip
+
+# Scratch & Temporary Folders
+scratch/
+.vscode/
+extracted_antarctic_images/
+extracted_ulpin_images/
+vendor/
+
+# DGX & Spark runtime artifacts
+.venv-dgx/
+data/spark_warehouse/
+data/spark_events/
+derby.log
+metastore_db/

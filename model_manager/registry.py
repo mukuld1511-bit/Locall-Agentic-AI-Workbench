@@ -164,6 +164,16 @@ class ModelRegistry:
     def register_worker(self, definition: WorkerModelDefinition) -> None:
         self._models[definition.worker_type] = definition
 
+    def remove_worker(self, worker_type: str) -> bool:
+        wt = worker_type.lower().strip()
+        aliases = {"code": "coding", "doc": "document", "rag": "document", "vlm": "vision"}
+        mapped = aliases.get(wt, wt)
+        if mapped in self._models:
+            del self._models[mapped]
+            return True
+        return False
+
+
     def get_worker(self, worker_type: str) -> Optional[WorkerModelDefinition]:
         wt = worker_type.lower().strip()
         # Capability mapping aliases
