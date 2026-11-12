@@ -1720,6 +1720,110 @@ SIMULATED_MACHINERY = {
         "required_permission": "EQUIPMENT_OVERRIDE_SIM",
         "min_clearance": "GRADE_3",
         "emergency_stop_role": "GRADE_3"
+    },
+    "TANK_101": {
+        "id": "TANK_101",
+        "name": "Raw Crude Intermediate Buffer Storage Tank (TK-101)",
+        "unit": "Zone 1 · Tank Farm & Feedstock",
+        "status": "RUNNING",
+        "rpm": 0,
+        "temperature_c": 34.2,
+        "pressure_bar": 1.2,
+        "vibration_mms": 0.18,
+        "flow_rate_m3h": 1800.0,
+        "lube_oil_temp_c": 30.0,
+        "lube_oil_pressure_bar": 0.0,
+        "seal_flush_pressure_bar": 1.5,
+        "bearing_de_temp_c": 32.0,
+        "bearing_nde_temp_c": 31.5,
+        "health_index": 99.0,
+        "iso_severity_zone": "CLASS_A_EXCELLENT",
+        "mtbf_projected_hours": 18500,
+        "interlock_armed": True,
+        "gas_detector_ppm": 0.4,
+        "operating_hours": 19200,
+        "risk_level": "MEDIUM",
+        "required_permission": "EQUIPMENT_OVERRIDE_SIM",
+        "min_clearance": "GRADE_1",
+        "emergency_stop_role": "GRADE_2"
+    },
+    "PUMP_301B": {
+        "id": "PUMP_301B",
+        "name": "Condensate Booster & Skid Drainage Pump (CDU-301B)",
+        "unit": "Zone 2 · Pump & Filtration Battery",
+        "status": "RUNNING",
+        "rpm": 1450,
+        "temperature_c": 48.2,
+        "pressure_bar": 12.5,
+        "vibration_mms": 1.14,
+        "flow_rate_m3h": 210.0,
+        "lube_oil_temp_c": 44.5,
+        "lube_oil_pressure_bar": 3.2,
+        "seal_flush_pressure_bar": 14.2,
+        "bearing_de_temp_c": 52.0,
+        "bearing_nde_temp_c": 49.0,
+        "health_index": 95.0,
+        "iso_severity_zone": "CLASS_A_EXCELLENT",
+        "mtbf_projected_hours": 13400,
+        "interlock_armed": True,
+        "gas_detector_ppm": 1.0,
+        "operating_hours": 11600,
+        "risk_level": "MEDIUM",
+        "required_permission": "EQUIPMENT_OVERRIDE_SIM",
+        "min_clearance": "GRADE_1",
+        "emergency_stop_role": "GRADE_2"
+    },
+    "VESSEL_201": {
+        "id": "VESSEL_201",
+        "name": "High-Pressure Hydrotreater Separator Drum (V-201)",
+        "unit": "Zone 4 · Compression & Gas Recovery",
+        "status": "RUNNING",
+        "rpm": 0,
+        "temperature_c": 82.0,
+        "pressure_bar": 34.0,
+        "vibration_mms": 0.45,
+        "flow_rate_m3h": 640.0,
+        "lube_oil_temp_c": 36.0,
+        "lube_oil_pressure_bar": 0.0,
+        "seal_flush_pressure_bar": 36.0,
+        "bearing_de_temp_c": 42.0,
+        "bearing_nde_temp_c": 41.0,
+        "health_index": 98.0,
+        "iso_severity_zone": "CLASS_A_EXCELLENT",
+        "mtbf_projected_hours": 22000,
+        "interlock_armed": True,
+        "gas_detector_ppm": 1.6,
+        "operating_hours": 24100,
+        "risk_level": "HIGH",
+        "required_permission": "EQUIPMENT_OVERRIDE_SIM",
+        "min_clearance": "GRADE_2",
+        "emergency_stop_role": "GRADE_3"
+    },
+    "CONVEYOR_101": {
+        "id": "CONVEYOR_101",
+        "name": "Automated Petcoke & Drum Packaging Conveyor 1 (CV-101)",
+        "unit": "Zone 5 · Robotics & Logistics Hall",
+        "status": "RUNNING",
+        "rpm": 850,
+        "temperature_c": 41.0,
+        "pressure_bar": 1.0,
+        "vibration_mms": 0.85,
+        "flow_rate_m3h": 120.0,
+        "lube_oil_temp_c": 38.0,
+        "lube_oil_pressure_bar": 2.1,
+        "seal_flush_pressure_bar": 1.2,
+        "bearing_de_temp_c": 43.0,
+        "bearing_nde_temp_c": 41.5,
+        "health_index": 95.0,
+        "iso_severity_zone": "CLASS_A_EXCELLENT",
+        "mtbf_projected_hours": 14800,
+        "interlock_armed": True,
+        "gas_detector_ppm": 0.1,
+        "operating_hours": 8900,
+        "risk_level": "LOW",
+        "required_permission": "EQUIPMENT_OVERRIDE_SIM",
+        "min_clearance": "GRADE_1",
+        "emergency_stop_role": "GRADE_1"
     }
 }
 
@@ -1729,6 +1833,88 @@ class MachineControlRequest(BaseModel):
     command_text: Optional[str] = None
     parameters: Optional[Dict[str, Any]] = None  # rpm, pressure_bar, temperature_c, vibration_mms, flow_rate_m3h
 
+def _asset_state_snapshot(rec: Dict[str, Any]) -> Dict[str, Any]:
+    snap: Dict[str, Any] = {
+        "status": rec.get("status", "RUNNING"),
+        "rpm": int(rec.get("rpm", 0) or 0),
+        "pressure_bar": round(float(rec.get("pressure_bar", 1.0) or 0.0), 2),
+        "temperature_c": round(float(rec.get("temperature_c", 25.0) or 0.0), 1),
+    }
+    aid = str(rec.get("id", "") or "")
+    if "fork_height_m" in rec or "FORK" in aid or "PJACK" in aid:
+        snap["fork_height_m"] = round(float(rec.get("fork_height_m", 0.25 if "FORK" in aid else 0.08) or 0.0), 2)
+    return snap
+
+
+def _get_safe_limits(rec: Dict[str, Any]) -> Dict[str, float]:
+    base_p = float(rec.get("nominal_pressure_bar", rec.get("base_pressure_bar", rec.get("pressure_bar", 1.0))) or 1.0)
+    base_rpm = int(rec.get("nominal_rpm", rec.get("base_rpm", rec.get("rpm", 0))) or 0)
+    base_t = float(rec.get("nominal_temp_c", rec.get("base_temp_c", rec.get("temperature_c", 35.0))) or 35.0)
+    sc = str(rec.get("safety_class", "") or "")
+    aid = str(rec.get("id", "") or "")
+
+    # Conservative MAWP / overspeed envelope per service class
+    if aid == "VESSEL_201":
+        max_p = 160.0
+    elif aid == "PUMP_301A":
+        max_p = 65.0
+    elif "TANK" in aid or "IBC" in aid or "DRM" in aid or sc == "TANK_STORAGE":
+        max_p = max(4.5, round(base_p * 2.2, 1))
+    elif "CRITICAL" in sc or rec.get("risk_level") == "CRITICAL":
+        max_p = max(12.0, round(base_p * 1.35, 1))
+    elif base_p <= 3.0:
+        max_p = 10.0
+    else:
+        max_p = round(base_p * 1.45, 1)
+
+    max_rpm = max(1800, int(round(base_rpm * 1.45))) if base_rpm > 0 else 1800
+    max_temp = max(120.0, round(base_t * 1.4, 1))
+    return {"base_p": base_p, "max_p": max_p, "base_rpm": float(base_rpm), "max_rpm": float(max_rpm), "base_t": base_t, "max_t": max_temp}
+
+
+_PASSIVE_SCENERY_PREFIXES = (
+    "HMN_", "LGT_", "BAR_", "RAIL_", "RACK_", "PAL_", "CRATE_", "DRM_",
+    "IBC_", "OIL_", "BENCH_", "LADD_", "SCAF_", "SAFE_", "SCADA_",
+)
+_PASSIVE_SCENERY_IDS = {"GRD_401", "GRD_806", "FIRE_905", "FIRE_906"}
+
+
+def _is_passive_scenery_id(machine_id: str) -> bool:
+    mid = (machine_id or "").upper()
+    return mid in _PASSIVE_SCENERY_IDS or any(mid.startswith(p) for p in _PASSIVE_SCENERY_PREFIXES)
+
+
+def _resolve_or_register_asset(machine_id: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    if _is_passive_scenery_id(machine_id):
+        return None
+    if machine_id in SIMULATED_MACHINERY:
+        return SIMULATED_MACHINERY[machine_id]
+    if machine_id in PLANT_COPILOT_ASSETS:
+        return PLANT_COPILOT_ASSETS[machine_id]
+    if params and ("asset_tag" in params or "asset_name" in params):
+        base_p = float(params.get("base_pressure_bar", 1.0) or 1.0)
+        base_t = float(params.get("base_temp_c", 25.0) or 25.0)
+        base_rpm = int(params.get("base_rpm", 0) or 0)
+        rec = {
+            "id": machine_id,
+            "tag": str(params.get("asset_tag", machine_id)),
+            "name": str(params.get("asset_name", machine_id)),
+            "status": str(params.get("base_status", "RUNNING")),
+            "nominal_rpm": base_rpm,
+            "rpm": base_rpm,
+            "nominal_pressure_bar": base_p,
+            "pressure_bar": base_p,
+            "nominal_temp_c": base_t,
+            "temperature_c": base_t,
+            "safety_class": str(params.get("safety_class", "LOGISTICS")),
+        }
+        if "fork_height_m" in params or "FORK" in machine_id or "PJACK" in machine_id:
+            rec["fork_height_m"] = float(params.get("fork_height_m", params.get("base_fork_height_m", 0.25 if "FORK" in machine_id else 0.08)) or 0.25)
+        PLANT_COPILOT_ASSETS[machine_id] = rec
+        return rec
+    return None
+
+
 @app.get("/api/machinery/status")
 def get_machinery_status(request: Request):
     user = get_authenticated_user(request)
@@ -1736,6 +1922,10 @@ def get_machinery_status(request: Request):
         return JSONResponse(status_code=401, content={"error": "Unauthorized session."})
     return {
         "machinery": list(SIMULATED_MACHINERY.values()),
+        "plant_states": {
+            **{k: _asset_state_snapshot(v) for k, v in SIMULATED_MACHINERY.items()},
+            **{k: _asset_state_snapshot(v) for k, v in PLANT_COPILOT_ASSETS.items()},
+        },
         "user_role": user["role"],
         "policy_mode": "DEFAULT-DENY / FAIL-CLOSED",
         "can_override": RBAC.has_permission(user["role"], "EQUIPMENT_OVERRIDE_SIM")
@@ -1747,32 +1937,73 @@ def control_machinery(req: MachineControlRequest, request: Request):
     if not user:
         return JSONResponse(status_code=401, content={"error": "Unauthorized session."})
 
-    machine = SIMULATED_MACHINERY.get(req.machine_id)
+    is_core = req.machine_id in SIMULATED_MACHINERY
+    machine = SIMULATED_MACHINERY.get(req.machine_id) or _resolve_or_register_asset(req.machine_id, req.parameters)
     if not machine:
         return JSONResponse(status_code=404, content={"error": f"Machinery ID '{req.machine_id}' not found."})
 
     user_role = user["role"]
     action_upper = req.action.upper()
     cmd_text = req.command_text or f"Action: {action_upper} on {machine['name']}"
+    sc = str(machine.get("safety_class", "") or "")
+    min_clearance = machine.get("min_clearance", "GRADE_2" if "CRITICAL" in sc else "GRADE_1")
+    est_stop_role = machine.get("emergency_stop_role", "GRADE_3" if "CRITICAL" in sc else "GRADE_1")
+    req_permission = machine.get("required_permission", "EQUIPMENT_OVERRIDE_SIM")
+    risk_level = machine.get("risk_level", "HIGH" if "CRITICAL" in sc else "LOW")
 
     # 1. Evaluate RBAC Permission
     is_emergency = action_upper in ["EMERGENCY_SHUTDOWN", "STOP"]
     allowed = False
+    role_hierarchy = {"GRADE_1": 1, "GRADE_2": 2, "GRADE_3": 3, "ADMIN": 4}
+    user_rank = role_hierarchy.get(user_role, 0)
 
     if is_emergency:
-        role_hierarchy = {"GRADE_1": 1, "GRADE_2": 2, "GRADE_3": 3, "ADMIN": 4}
-        user_rank = role_hierarchy.get(user_role, 0)
-        req_rank = role_hierarchy.get(machine["emergency_stop_role"], 3)
+        req_rank = role_hierarchy.get(est_stop_role, 3 if is_core else 1)
         allowed = user_rank >= req_rank
-    elif action_upper in ["BOOST", "SET_PARAM", "LUBE_CIRCULATE", "COOLING_FLUSH", "GAS_PURGE", "CALIBRATE_SENSORS", "INTERLOCK_RESET"]:
-        # Modifying live process parameters and safety actuators requires Grade 2 or higher
-        role_hierarchy = {"GRADE_1": 1, "GRADE_2": 2, "GRADE_3": 3, "ADMIN": 4}
-        allowed = role_hierarchy.get(user_role, 0) >= 2
+    elif action_upper in ["BOOST", "HEAT_UP", "SET_PARAM", "LUBE_CIRCULATE", "COOLING_FLUSH", "PURGE_VALVE", "GAS_PURGE", "CALIBRATE_SENSORS", "INTERLOCK_RESET"]:
+        req_rank = 2 if (is_core or "CRITICAL" in sc or sc == "SAFETY_INTERLOCK") else 1
+        allowed = user_rank >= req_rank
     else:
-        allowed = RBAC.has_permission(user_role, machine["required_permission"])
+        allowed = RBAC.has_permission(user_role, req_permission) or (not is_core and user_rank >= role_hierarchy.get(min_clearance, 1))
 
-    # 2. Central Policy Engine Interception
-    if not allowed:
+    # 2. Central Policy Engine Interception (RBAC + Physical Safety Interlocks)
+    safety_block_reason: Optional[str] = None
+    if sc == "SAFETY_INTERLOCK" and action_upper in ["STOP", "EMERGENCY_SHUTDOWN"]:
+        safety_block_reason = f"{machine['name']} is an active SIL-3 / ISO-10218 safety barrier and cannot be disabled while plant equipment is energized."
+    elif req.machine_id == "FLARE_502" and action_upper in ["STOP", "EMERGENCY_SHUTDOWN", "THROTTLE"]:
+        safety_block_reason = "Extinguishing FLR-502 while refining units are pressurized would vent uncombusted hydrocarbons and H2S gases."
+    elif req.machine_id == "ELEC_902" and action_upper in ["STOP", "EMERGENCY_SHUTDOWN"]:
+        safety_block_reason = "Cutting 11kV Main Feeder MCC-902 under live refinery load trips cooling loops and compressor seals simultaneously."
+    elif req.machine_id in ["CT_402", "COOL_402"] and action_upper in ["STOP", "EMERGENCY_SHUTDOWN"] and SIMULATED_MACHINERY["COMPRESSOR_102"]["status"] == "RUNNING":
+        safety_block_reason = "Stopping Cooling Tower CT-402 while HCU-102 is running risks overhead condenser overpressure."
+
+    limits = _get_safe_limits(machine)
+    if not safety_block_reason and req.parameters:
+        req_p = req.parameters.get("pressure_bar")
+        if isinstance(req_p, (int, float)) and float(req_p) > limits["max_p"]:
+            safety_block_reason = (
+                f"Requested pressure {float(req_p):.1f} Bar exceeds safe MAWP limit ({limits['max_p']} Bar) for {machine['name']}. "
+                "Automatic relief protection blocked overpressurization."
+            )
+        req_rpm = req.parameters.get("rpm")
+        if isinstance(req_rpm, (int, float)) and float(req_rpm) > limits["max_rpm"]:
+            safety_block_reason = (
+                f"Requested speed {int(req_rpm)} RPM exceeds mechanical overspeed trip ceiling ({int(limits['max_rpm'])} RPM) for {machine['name']}."
+            )
+        req_t = req.parameters.get("temperature_c")
+        if isinstance(req_t, (int, float)) and float(req_t) > max(limits["max_t"], 750.0 if req.machine_id == "FLARE_502" else limits["max_t"]):
+            safety_block_reason = (
+                f"Requested temperature {float(req_t):.1f}°C exceeds thermal metallurgy limit for {machine['name']}."
+            )
+        req_fork_h = req.parameters.get("fork_height_m")
+        if isinstance(req_fork_h, (int, float)) and (float(req_fork_h) > 1.85 or float(req_fork_h) < 0.0):
+            safety_block_reason = (
+                f"Requested fork carriage height {float(req_fork_h):.2f} m exceeds safe mast travel envelope (0.00 - 1.80 m) for {machine['name']}."
+            )
+
+    if not allowed or safety_block_reason:
+        needed_role = est_stop_role if is_emergency else ("GRADE_2" if action_upper in ["BOOST", "HEAT_UP", "SET_PARAM", "LUBE_CIRCULATE", "COOLING_FLUSH", "GAS_PURGE", "CALIBRATE_SENSORS", "INTERLOCK_RESET"] else min_clearance)
+        deny_detail = safety_block_reason or f"Clearance {user_role} is insufficient to execute {action_upper} on {machine['name']}. Minimum required: {needed_role}."
         AUDIT.log_event(
             event_type="MACHINERY_COMMAND_BLOCKED",
             action=f"machinery_{action_upper.lower()}",
@@ -1784,63 +2015,69 @@ def control_machinery(req: MachineControlRequest, request: Request):
             details={
                 "command": cmd_text,
                 "machine_name": machine["name"],
-                "reason": f"Clearance {user_role} is insufficient to execute {action_upper} on {machine['name']}. Minimum required: {machine['emergency_stop_role'] if is_emergency else 'GRADE_2' if action_upper in ['BOOST', 'SET_PARAM', 'LUBE_CIRCULATE', 'COOLING_FLUSH', 'GAS_PURGE', 'CALIBRATE_SENSORS', 'INTERLOCK_RESET'] else machine['min_clearance']}.",
-                "risk_level": machine["risk_level"]
+                "reason": deny_detail,
+                "risk_level": risk_level
             }
+        )
+        deny_msg = (
+            f"🚨 SOVEREIGN POLICY BLOCKED: {safety_block_reason}"
+            if safety_block_reason
+            else f"🚨 SOVEREIGN POLICY BLOCKED: User '{user['username']}' ({user_role}) lacks authorization to {action_upper} {machine['name']}."
         )
         return JSONResponse(status_code=403, content={
             "success": False,
             "decision": "DENY",
-            "message": f"🚨 SOVEREIGN POLICY BLOCKED: User '{user['username']}' ({user_role}) lacks authorization to {action_upper} {machine['name']}.",
-            "reason": f"Required clearance level is {machine['emergency_stop_role'] if is_emergency else 'GRADE_2' if action_upper in ['BOOST', 'SET_PARAM', 'LUBE_CIRCULATE', 'COOLING_FLUSH', 'GAS_PURGE', 'CALIBRATE_SENSORS', 'INTERLOCK_RESET'] else machine['min_clearance']}. Incident permanently recorded in SHA-256 audit ledger.",
+            "message": deny_msg,
+            "reason": deny_detail,
             "machine": machine
         })
 
     # Helper: compute physical temperature based on machine type, status and operating RPM
     def compute_physical_temperature(mid: str, status: str, rpm: int, cur_temp: float) -> float:
         if status in ["STOPPED", "TRIPPED"]:
-            # Gradual cooling toward ambient room/refinery temperature (28-32 °C)
-            target_ambient = 32.0 if "PUMP" in mid else 38.0 if "BLOWER" in mid else 45.0
+            target_ambient = 32.0 if "PUMP" in mid else 38.0 if "BLOWER" in mid else 45.0 if is_core else max(24.0, float(machine.get("nominal_temp_c", 28.0)) * 0.72)
             return round(max(target_ambient, cur_temp * 0.45 + target_ambient * 0.55), 1)
-        
-        # Operational temperature correlates with shaft speed and compression friction
+
         if "PUMP" in mid:
-            # 301A: Normal 2980 RPM -> ~72-76 °C, Range 32 - 95 °C
             ratio = min(1.6, max(0.1, rpm / 2980.0))
             return round(32.0 + (ratio * 43.5), 1)
-        elif "COMPRESSOR" in mid:
-            # 102: Normal 11400 RPM -> ~140-148 °C, Range 42 - 195 °C
-            ratio = min(1.6, max(0.1, rpm / 11400.0))
+        elif "COMPRESSOR" in mid or "COMP_" in mid:
+            ratio = min(1.6, max(0.1, rpm / max(1.0, limits["base_rpm"] or 11400.0)))
             return round(42.0 + (ratio * 102.0), 1)
-        elif "BLOWER" in mid:
-            # 401: Normal 1450 RPM -> ~55-60 °C (Furnace draft air preheat)
-            ratio = min(1.6, max(0.1, rpm / 1450.0))
+        elif "BLOWER" in mid or "BLOW_" in mid:
+            ratio = min(1.6, max(0.1, rpm / max(1.0, limits["base_rpm"] or 1450.0)))
             return round(35.0 + (ratio * 22.0), 1)
         elif "TURBINE" in mid:
-            # 205: Normal 4800 RPM -> ~210-225 °C (Flue gas power recovery expander)
             ratio = min(1.6, max(0.1, rpm / 4800.0))
             return round(65.0 + (ratio * 155.0), 1)
         return round(cur_temp, 1)
 
-    # 3. Apply state & parameter transitions
+    # 3. Apply state & parameter transitions (Core + All 93 Plant Assets)
+    nom_rpm = int(machine.get("nominal_rpm", machine.get("rpm", 0)) or 0)
+    nom_p = float(machine.get("nominal_pressure_bar", machine.get("pressure_bar", 1.0)) or 1.0)
+    cur_t = float(machine.get("temperature_c", 30.0) or 30.0)
+    cur_p = float(machine.get("pressure_bar", nom_p) or nom_p)
+
     if action_upper in ["STOP", "EMERGENCY_SHUTDOWN"]:
         machine["status"] = "STOPPED"
         machine["rpm"] = 0
-        machine["vibration_mms"] = 0.0
-        machine["flow_rate_m3h"] = 0.0
-        machine["pressure_bar"] = max(1.0, round(machine["pressure_bar"] * 0.1, 1))
-        machine["temperature_c"] = compute_physical_temperature(machine["id"], "STOPPED", 0, machine["temperature_c"])
-        machine["lube_oil_pressure_bar"] = 0.0
-        machine["seal_flush_pressure_bar"] = round(machine["seal_flush_pressure_bar"] * 0.2, 1)
+        machine["pressure_bar"] = max(0.0 if cur_p < 1.0 else 1.0, round(cur_p * 0.15, 1))
+        machine["temperature_c"] = compute_physical_temperature(machine["id"], "STOPPED", 0, cur_t)
+        if is_core:
+            machine["vibration_mms"] = 0.0
+            machine["flow_rate_m3h"] = 0.0
+            machine["lube_oil_pressure_bar"] = 0.0
+            machine["seal_flush_pressure_bar"] = round(machine["seal_flush_pressure_bar"] * 0.2, 1)
     elif action_upper == "START":
         machine["status"] = "RUNNING"
         if "PUMP" in machine["id"]:
-            machine["rpm"] = 2980
-            machine["vibration_mms"] = 2.4
-            machine["flow_rate_m3h"] = 420.0
-            machine["pressure_bar"] = 18.5
-            machine["lube_oil_pressure_bar"] = 3.8
-            machine["seal_flush_pressure_bar"] = 21.0
+            machine["rpm"] = 2980 if is_core else (nom_rpm or 2400)
+            machine["pressure_bar"] = 18.5 if machine["id"] == "PUMP_301A" else nom_p
+            if is_core:
+                machine["vibration_mms"] = 2.4
+                machine["flow_rate_m3h"] = 420.0
+                machine["lube_oil_pressure_bar"] = 3.8
+                machine["seal_flush_pressure_bar"] = 21.0
         elif "COMPRESSOR" in machine["id"]:
             machine["rpm"] = 11400
             machine["vibration_mms"] = 3.1
@@ -1862,53 +2099,117 @@ def control_machinery(req: MachineControlRequest, request: Request):
             machine["pressure_bar"] = 28.4
             machine["lube_oil_pressure_bar"] = 4.2
             machine["seal_flush_pressure_bar"] = 32.0
-        machine["temperature_c"] = compute_physical_temperature(machine["id"], "RUNNING", machine["rpm"], machine["temperature_c"])
+        elif "CONVEYOR" in machine["id"]:
+            machine["rpm"] = 850
+            machine["vibration_mms"] = 0.85
+            machine["flow_rate_m3h"] = 120.0
+            machine["pressure_bar"] = 1.0
+            machine["lube_oil_pressure_bar"] = 2.1
+            machine["seal_flush_pressure_bar"] = 1.2
+        elif "TANK" in machine["id"]:
+            machine["rpm"] = 0
+            machine["vibration_mms"] = 0.18
+            machine["flow_rate_m3h"] = 1800.0
+            machine["pressure_bar"] = 1.2
+        elif "VESSEL" in machine["id"]:
+            machine["rpm"] = 0
+            machine["vibration_mms"] = 0.45
+            machine["flow_rate_m3h"] = 640.0
+            machine["pressure_bar"] = 34.0
+        else:
+            machine["rpm"] = nom_rpm
+            machine["pressure_bar"] = nom_p
+        machine["temperature_c"] = compute_physical_temperature(machine["id"], "RUNNING", int(machine["rpm"]), cur_t)
     elif action_upper == "THROTTLE":
         machine["status"] = "THROTTLED"
-        machine["rpm"] = int(machine["rpm"] * 0.5)
-        machine["flow_rate_m3h"] = round(machine["flow_rate_m3h"] * 0.5, 1)
-        machine["pressure_bar"] = round(machine["pressure_bar"] * 0.7, 1)
-        machine["vibration_mms"] = round(max(0.4, machine["vibration_mms"] * 0.6), 1)
-        machine["temperature_c"] = compute_physical_temperature(machine["id"], "THROTTLED", machine["rpm"], machine["temperature_c"])
+        base_cur_rpm = int(machine.get("rpm", 0) or nom_rpm)
+        machine["rpm"] = int(base_cur_rpm * 0.55) if base_cur_rpm > 0 else 0
+        machine["pressure_bar"] = round(max(0.5 if cur_p >= 1.0 else 0.0, cur_p * 0.78), 1)
+        if is_core:
+            machine["flow_rate_m3h"] = round(machine["flow_rate_m3h"] * 0.55, 1)
+            machine["vibration_mms"] = round(max(0.4, machine["vibration_mms"] * 0.6), 1)
+        machine["temperature_c"] = compute_physical_temperature(machine["id"], "THROTTLED", int(machine["rpm"]), cur_t)
     elif action_upper == "BOOST":
         machine["status"] = "RUNNING"
-        machine["rpm"] = int(machine["rpm"] * 1.25)
-        machine["flow_rate_m3h"] = round(machine["flow_rate_m3h"] * 1.2, 1)
-        machine["pressure_bar"] = round(machine["pressure_bar"] * 1.15, 1)
-        machine["vibration_mms"] = round(machine["vibration_mms"] + 0.8, 1)
-        machine["temperature_c"] = compute_physical_temperature(machine["id"], "RUNNING", machine["rpm"], machine["temperature_c"])
+        cur_rpm_val = int(machine.get("rpm", 0) or nom_rpm)
+        machine["rpm"] = min(int(limits["max_rpm"]), int(cur_rpm_val * 1.2)) if cur_rpm_val > 0 else 0
+        machine["pressure_bar"] = min(limits["max_p"], round(cur_p * 1.15, 1))
+        if is_core:
+            machine["flow_rate_m3h"] = round(machine["flow_rate_m3h"] * 1.2, 1)
+            machine["vibration_mms"] = round(machine["vibration_mms"] + 0.6, 1)
+        machine["temperature_c"] = compute_physical_temperature(machine["id"], "RUNNING", int(machine["rpm"]), cur_t)
     elif action_upper == "PURGE_VALVE":
-        # Safe depressurization / pressure relief
-        machine["pressure_bar"] = max(1.0, round(machine["pressure_bar"] * 0.4, 1))
-        machine["temperature_c"] = round(max(28.0, machine["temperature_c"] - 18.0), 1)
-        machine["gas_detector_ppm"] = round(max(0.2, machine.get("gas_detector_ppm", 1.0) * 0.3), 1)
-    elif action_upper == "LUBE_CIRCULATE":
-        # Activate auxiliary lubrication circulation pump
+        machine["pressure_bar"] = max(0.0 if nom_p < 1.0 else 1.0, round(cur_p * 0.65, 1))
+        machine["temperature_c"] = round(max(24.0, cur_t - 10.0), 1)
+        if is_core:
+            machine["gas_detector_ppm"] = round(max(0.2, machine.get("gas_detector_ppm", 1.0) * 0.3), 1)
+    elif action_upper == "LUBE_CIRCULATE" and is_core:
         machine["lube_oil_pressure_bar"] = round(min(6.0, machine.get("lube_oil_pressure_bar", 3.0) + 1.2), 1)
         machine["lube_oil_temp_c"] = round(max(38.0, machine.get("lube_oil_temp_c", 50.0) - 8.5), 1)
         machine["bearing_de_temp_c"] = round(max(42.0, machine.get("bearing_de_temp_c", 65.0) - 6.0), 1)
         machine["vibration_mms"] = round(max(0.3, machine.get("vibration_mms", 2.0) - 0.4), 1)
     elif action_upper == "COOLING_FLUSH":
-        # Auxiliary jacket / heat exchanger cooling water boost
-        machine["temperature_c"] = round(max(32.0, machine["temperature_c"] - 14.0), 1)
-        machine["bearing_nde_temp_c"] = round(max(36.0, machine.get("bearing_nde_temp_c", 60.0) - 7.5), 1)
-    elif action_upper == "GAS_PURGE":
-        # Nitrogen inerting sweep to eliminate combustible gas concentration
+        nom_t = float(limits.get("base_t", cur_t) or cur_t)
+        cool_step = 28.0 if cur_t > nom_t + 20.0 else 12.0
+        machine["temperature_c"] = round(max(22.0, cur_t - cool_step), 1)
+        if is_core:
+            machine["bearing_nde_temp_c"] = round(max(36.0, machine.get("bearing_nde_temp_c", 60.0) - 7.5), 1)
+    elif action_upper == "HEAT_UP":
+        if machine.get("status") in ["STOPPED", "STANDBY"]:
+            machine["status"] = "RUNNING"
+            if int(machine.get("rpm", 0) or 0) == 0:
+                aid_u = str(machine.get("id", ""))
+                fallback_rpm = 1450 if "BLOWER" in aid_u else 2980 if "PUMP" in aid_u else 11400 if "COMPRESSOR" in aid_u else 4800 if "TURBINE" in aid_u else 850 if "CONVEYOR" in aid_u else nom_rpm
+                if fallback_rpm > 0:
+                    machine["rpm"] = fallback_rpm
+        nom_t = float(limits.get("base_t", cur_t) or cur_t)
+        safe_max_t = float(limits.get("max_t", 160.0) or 160.0)
+        heat_step = max(34.0, round(safe_max_t * 0.16, 1))
+        target_t = min(round(safe_max_t - 1.5, 1), round(max(cur_t, nom_t) + heat_step, 1))
+        machine["temperature_c"] = round(max(cur_t, target_t), 1)
+        if is_core and machine.get("flow_rate_m3h", 0.0) > 0:
+            machine["flow_rate_m3h"] = round(machine["flow_rate_m3h"] * 1.05, 1)
+    elif action_upper == "GAS_PURGE" and is_core:
         machine["gas_detector_ppm"] = 0.0
-    elif action_upper == "CALIBRATE_SENSORS":
-        # Recalibrate piezo vibration and RTD sensors against ISO 10816 standards
+    elif action_upper == "CALIBRATE_SENSORS" and is_core:
         machine["health_index"] = round(min(99.5, machine.get("health_index", 90.0) + 3.5), 1)
-    elif action_upper == "INTERLOCK_RESET":
+    elif action_upper == "FORKS_UP":
+        max_h = 0.28 if "PJACK" in machine["id"] else 1.80
+        cur_h = float(machine.get("fork_height_m", 0.25) or 0.25)
+        next_h = max_h if "PJACK" in machine["id"] else (1.50 if cur_h < 0.45 else min(max_h, round(cur_h + 0.55, 2)))
+        machine["fork_height_m"] = round(next_h, 2)
+        if machine.get("status") == "STANDBY":
+            machine["status"] = "RUNNING"
+    elif action_upper == "FORKS_DOWN":
+        min_h = 0.05
+        machine["fork_height_m"] = min_h
+    elif action_upper == "INTERLOCK_RESET" and is_core:
         machine["interlock_armed"] = True
     elif action_upper == "SET_PARAM" and req.parameters:
-        for k, v in req.parameters.items():
-            if k in machine and isinstance(v, (int, float, bool, str)):
-                machine[k] = round(float(v), 1) if isinstance(v, float) else int(v) if isinstance(v, int) else v
-        if machine.get("rpm", 0) > 0 and machine["status"] == "STOPPED":
+        for k in ["rpm", "pressure_bar", "temperature_c", "fork_height_m", "vibration_mms", "flow_rate_m3h", "status"]:
+            if k in req.parameters:
+                v = req.parameters[k]
+                if k == "pressure_bar" and isinstance(v, (int, float)):
+                    machine["pressure_bar"] = round(max(0.0, float(v)), 2)
+                elif k == "temperature_c" and isinstance(v, (int, float)):
+                    machine["temperature_c"] = round(max(10.0, float(v)), 1)
+                elif k == "fork_height_m" and isinstance(v, (int, float)):
+                    max_fh = 0.28 if "PJACK" in machine["id"] else 1.80
+                    machine["fork_height_m"] = round(min(max_fh, max(0.0, float(v))), 2)
+                elif k == "rpm" and isinstance(v, (int, float)):
+                    machine["rpm"] = max(0, int(round(float(v))))
+                elif k in machine and isinstance(v, (int, float, bool, str)):
+                    machine[k] = round(float(v), 1) if isinstance(v, float) else int(v) if isinstance(v, int) else v
+        if machine.get("rpm", 0) > 0 and machine.get("status") == "STOPPED":
             machine["status"] = "RUNNING"
-        # Re-correlate physical temperature if RPM was adjusted
-        if "rpm" in req.parameters:
-            machine["temperature_c"] = compute_physical_temperature(machine["id"], machine["status"], machine["rpm"], machine["temperature_c"])
+        elif "rpm" in req.parameters and machine.get("rpm", 0) == 0 and nom_rpm > 0:
+            machine["status"] = "STOPPED"
+        if "rpm" in req.parameters and "temperature_c" not in req.parameters:
+            machine["temperature_c"] = compute_physical_temperature(machine["id"], machine["status"], int(machine["rpm"]), float(machine.get("temperature_c", cur_t)))
+        elif "pressure_bar" in req.parameters and "temperature_c" not in req.parameters and is_core:
+            # Subtle adiabatic compression/pump head temperature shift on pressure change
+            p_delta = float(machine["pressure_bar"]) - cur_p
+            machine["temperature_c"] = round(max(24.0, float(machine.get("temperature_c", cur_t)) + p_delta * 0.18), 1)
 
     AUDIT.log_event(
         event_type="MACHINERY_STATE_CHANGED",
@@ -1922,20 +2223,777 @@ def control_machinery(req: MachineControlRequest, request: Request):
             "command": cmd_text,
             "machine_name": machine["name"],
             "new_status": machine["status"],
-            "rpm": machine["rpm"],
-            "pressure_bar": machine["pressure_bar"],
-            "temperature_c": machine["temperature_c"],
-            "vibration_mms": machine["vibration_mms"],
-            "risk_level": machine["risk_level"]
+            "rpm": machine.get("rpm", 0),
+            "pressure_bar": machine.get("pressure_bar", 1.0),
+            "temperature_c": machine.get("temperature_c", 25.0),
+            "vibration_mms": machine.get("vibration_mms", 0.0),
+            "risk_level": risk_level
         }
     )
+
+    aid = machine["id"]
+    if "FORK" in aid or "PJACK" in aid:
+        act_msg = f"✅ AI ACTUATOR: {machine['name']} updated to {machine['status']} (Fork Height: {float(machine.get('fork_height_m', 0.25)):.2f} m, Drive: {machine.get('rpm', 0)} RPM)."
+    elif "CONV" in aid:
+        act_msg = f"✅ AI ACTUATOR: {machine['name']} updated to {machine['status']} (Belt Speed: {machine.get('rpm', 0)} RPM)."
+    elif "ROBO" in aid or "AGV" in aid:
+        act_msg = f"✅ AI ACTUATOR: {machine['name']} updated to {machine['status']} (Speed: {machine.get('rpm', 0)} RPM)."
+    else:
+        act_msg = f"✅ AI ACTUATOR: {machine['name']} updated to {machine['status']} (RPM: {machine.get('rpm', 0)}, Pres: {machine.get('pressure_bar', 1.0)} Bar, Temp: {machine.get('temperature_c', 25.0)}°C)."
 
     return {
         "success": True,
         "decision": "ALLOW",
-        "message": f"✅ AI ACTUATOR: {machine['name']} updated to {machine['status']} (RPM: {machine['rpm']}, Pres: {machine['pressure_bar']} Bar, Temp: {machine['temperature_c']}°C).",
-        "machine": machine
+        "message": act_msg,
+        "machine": machine,
+        "updated_states": {req.machine_id: _asset_state_snapshot(machine)},
     }
+
+
+def _mk_asset(aid: str, tag: str, name: str, sc: str, rpm: int = 0, p_bar: float = 1.0, t_c: float = 25.0, status: str = "RUNNING", fork_h: Optional[float] = None) -> Dict[str, Any]:
+    rec: Dict[str, Any] = {
+        "id": aid,
+        "tag": tag,
+        "name": name,
+        "status": status,
+        "nominal_rpm": rpm,
+        "rpm": 0 if status == "STANDBY" else rpm,
+        "nominal_pressure_bar": p_bar,
+        "pressure_bar": p_bar,
+        "nominal_temp_c": t_c,
+        "temperature_c": t_c,
+        "safety_class": sc,
+    }
+    if fork_h is not None:
+        rec["fork_height_m"] = fork_h
+    return rec
+
+
+PLANT_COPILOT_ASSETS: Dict[str, Dict[str, Any]] = {
+    "TK_102": _mk_asset("TK_102", "TK-102", "Secondary Naphtha Blend Storage Tank", "TANK_STORAGE", 0, 1.1, 33.8),
+    "FIRE_111": _mk_asset("FIRE_111", "HSE-111", "Tank Farm Deluge CO2 Suppression Skid", "SAFETY_INTERLOCK", 0, 14.5, 24.5),
+    "PUMP_301C": _mk_asset("PUMP_301C", "CDU-301C", "Desalted Crude Transfer Pump C", "PROCESS", 2400, 38.2, 61.0),
+    "COOL_201": _mk_asset("COOL_201", "CLR-201", "Pump Suction Seal Water Cooler", "PROCESS", 0, 4.5, 39.6),
+    "FILT_202": _mk_asset("FILT_202", "FLT-202", "Duplex Basket Strainer North", "PROCESS", 0, 1.1, 34.0),
+    "FILT_203": _mk_asset("FILT_203", "FLT-203", "Duplex Basket Strainer South", "PROCESS", 0, 1.1, 33.6),
+    "BURN_401": _mk_asset("BURN_401", "BRN-401", "Direct-Fired Preheat Burner Unit", "CRITICAL_THERMAL", 2100, 6.8, 185.0),
+    "CDU_501": _mk_asset("CDU_501", "CDU-501", "Atmospheric Fractionation Distillation Column", "CRITICAL_THERMAL", 0, 3.2, 348.5),
+    "FLARE_502": _mk_asset("FLARE_502", "FLR-502", "Elevated Emergency Thermal Flare Stack", "CRITICAL_FLARE", 0, 1.05, 680.0),
+    "HOP_301": _mk_asset("HOP_301", "HOP-301", "Catalyst Make-Up Feed Hopper East", "PROCESS", 0, 1.8, 112.4),
+    "HOP_302": _mk_asset("HOP_302", "HOP-302", "Spent Catalyst Receiver Hopper West", "PROCESS", 0, 1.7, 98.0),
+    "CT_402": _mk_asset("CT_402", "CT-402", "Induced-Draft Overhead Cooling Tower", "CRITICAL_COOLING", 920, 1.0, 31.4),
+    "COMP_302": _mk_asset("COMP_302", "CMP-302", "Instrument Air Standby Rotary Compressor", "PROCESS", 1780, 8.5, 74.2),
+    "BLOW_302": _mk_asset("BLOW_302", "F-102", "Secondary Forced Combustion Blower F-102", "PROCESS", 1320, 1.3, 51.0),
+    "GRU_02": _mk_asset("GRU_02", "GRU-02", "Hydrocarbon Gas Scrubber & Recovery Unit", "PROCESS", 1200, 18.2, 51.5),
+    "CONV_802": _mk_asset("CONV_802", "CV-102", "Inspection & Weight Transfer Conveyor 2", "LOGISTICS", 840, 1.0, 38.5),
+    "CONV_804": _mk_asset("CONV_804", "CV-104", "Curved 90° Diverter Transfer Conveyor 4", "LOGISTICS", 830, 1.0, 37.8),
+    "CONV_803": _mk_asset("CONV_803", "CV-103", "Outbound Dispatch Conveyor 3", "LOGISTICS", 820, 1.0, 39.0),
+    "SCAN_808": _mk_asset("SCAN_808", "QCS-808", "Inline Laser Vision & Barcode QC Gantry", "LOGISTICS", 0, 1.0, 29.5),
+    "ROBO_804": _mk_asset("ROBO_804", "RB-804", "6-Axis Autonomous Robotic Palletizer Cell", "LOGISTICS", 420, 6.2, 44.5),
+    "GRD_805": _mk_asset("GRD_805", "GRD-805", "Robotic Workcell Light-Curtain Guard", "SAFETY_INTERLOCK", 0, 1.0, 25.0),
+    "FORK_822": _mk_asset("FORK_822", "FLT-822", "Counterbalance Electric Forklift Unit #1", "LOGISTICS", 650, 185.0, 39.2, fork_h=0.25),
+    "FORK_823": _mk_asset("FORK_823", "FLT-823", "Counterbalance Electric Forklift Unit #2", "LOGISTICS", 590, 180.0, 36.8, fork_h=0.25),
+    "PJACK_824": _mk_asset("PJACK_824", "PJ-824", "Heavy Hydraulic Pallet Jack", "LOGISTICS", 0, 0.0, 24.0, "STANDBY", fork_h=0.08),
+    "FORK_826": _mk_asset("FORK_826", "FLT-826", "Sit-Down Counterbalance Forklift Unit #3", "LOGISTICS", 1180, 190.0, 41.0, fork_h=0.25),
+    "VLV_210": _mk_asset("VLV_210", "VLV-210", "Central Process Header Valve & Pressure Manifold Skid", "PROCESS", 0, 38.4, 48.2),
+    "GATE_980": _mk_asset("GATE_980", "GATE-01", "West Haul Road Weighbridge & Boom Barrier Gate", "LOGISTICS", 0, 1.0, 25.0),
+    "AGV_825": _mk_asset("AGV_825", "AGV-01", "Autonomous Lidar Logistics Patrol Bot", "LOGISTICS", 310, 4.8, 37.5),
+    "CTRL_900": _mk_asset("CTRL_900", "CTRL-900", "Sovereign SCADA Control Room", "SAFETY_INTERLOCK", 0, 1.02, 21.5),
+    "ELEC_902": _mk_asset("ELEC_902", "MCC-902", "Main 11kV Switchgear & Feeder A", "CRITICAL_POWER", 0, 11.0, 42.0),
+    "ELEC_903": _mk_asset("ELEC_903", "MCC-903", "Warehouse & Crane Feeder Cabinet B", "POWER_FEEDER", 0, 4.8, 39.4),
+    "PWR_904": _mk_asset("PWR_904", "ESD-904", "SIL-3 Emergency Plant Shutoff Interlock", "SAFETY_INTERLOCK", 0, 1.0, 29.5),
+    "SILO_101": _mk_asset("SILO_101", "SL-101", "Polymer Resin Bulk Storage Silo 1", "PROCESS", 60, 1.2, 34.0),
+    "SILO_102": _mk_asset("SILO_102", "SL-102", "Catalyst & Additive Storage Silo 2", "PROCESS", 55, 1.1, 32.5),
+    "SILO_103": _mk_asset("SILO_103", "SL-103", "Finished Pellets Discharge Silo 3", "PROCESS", 75, 1.4, 36.2),
+    "REACTOR_401": _mk_asset("REACTOR_401", "RX-401", "Catalytic Hydro-Reactor Vessel", "CRITICAL_THERMAL", 420, 28.5, 342.0),
+    "BOILER_403": _mk_asset("BOILER_403", "BLR-403", "High-Pressure Waste Heat Steam Boiler", "CRITICAL_THERMAL", 1180, 42.0, 295.0),
+    "HX_204": _mk_asset("HX_204", "HX-204", "Shell & Tube Heat Exchanger", "PROCESS", 0, 14.2, 148.0),
+    "PKG_801": _mk_asset("PKG_801", "PKG-801", "Automated Case Packer & Tunnel Sealer", "LOGISTICS", 920, 6.2, 68.0),
+    "CRANE_801": _mk_asset("CRANE_801", "CRN-801", "10T High-Bay Overhead Bridge Crane", "LOGISTICS", 480, 0.0, 41.0),
+    "DOCK_830": _mk_asset("DOCK_830", "DCK-01", "East Shipping & Dispatch Loading Dock Bay", "LOGISTICS", 0, 1.0, 25.5),
+    "MANF_112": _mk_asset("MANF_112", "UNL-112", "West Tanker Unloading Gantry & Swivel Arm", "PROCESS", 1120, 4.1, 36.5),
+    "TRUCK_950": _mk_asset("TRUCK_950", "TRK-01", "53-Ft Finished Goods Freight Semi-Truck", "LOGISTICS", 720, 8.0, 32.0, "STANDBY"),
+    "TRUCK_951": _mk_asset("TRUCK_951", "TRK-02", "Stainless Crude Feedstock Hazmat Tanker Truck", "PROCESS", 780, 3.2, 38.0),
+    "TRUCK_952": _mk_asset("TRUCK_952", "TRK-03", "Flatbed Industrial Cargo Truck (Haul Road)", "LOGISTICS", 1650, 8.2, 84.5),
+}
+
+
+class MachineryCopilotRequest(BaseModel):
+    prompt: str
+    focused_asset_id: Optional[str] = None
+    plant_states: Optional[Dict[str, Any]] = None
+    asset_meta: Optional[Dict[str, Any]] = None
+
+
+def _sync_copilot_asset(asset_id: str) -> Optional[Dict[str, Any]]:
+    if asset_id == "COOL_402":
+        asset_id = "CT_402"
+    if asset_id in SIMULATED_MACHINERY:
+        m = SIMULATED_MACHINERY[asset_id]
+        return {
+            "id": m["id"],
+            "tag": m["id"].replace("CONVEYOR_101", "CV-101").replace("PUMP_301A", "CDU-301A").replace("PUMP_301B", "CDU-301B").replace("COMPRESSOR_102", "HCU-102").replace("EXPANDER_TURBINE_205", "FCCU-205").replace("FURNACE_BLOWER_401", "F-101").replace("TANK_101", "TK-101").replace("VESSEL_201", "V-201"),
+            "name": m["name"],
+            "status": m["status"],
+            "rpm": m["rpm"],
+            "temp": m.get("temperature_c", 35.0),
+            "pressure": m.get("pressure_bar", 1.0),
+            "safety_class": "CRITICAL_PROCESS" if m.get("risk_level") == "CRITICAL" else "LOGISTICS" if "CONVEYOR" in asset_id else "PROCESS",
+            "min_clearance": m.get("min_clearance", "GRADE_2"),
+            "emergency_stop_role": m.get("emergency_stop_role", "GRADE_2"),
+            "is_core": True,
+        }
+    if asset_id in PLANT_COPILOT_ASSETS:
+        a = PLANT_COPILOT_ASSETS[asset_id]
+        return {
+            "id": a["id"],
+            "tag": a["tag"],
+            "name": a["name"],
+            "status": a["status"],
+            "rpm": a["rpm"],
+            "temp": a.get("temperature_c", 25.0),
+            "pressure": a.get("pressure_bar", 1.0),
+            "fork_height_m": a.get("fork_height_m", 0.25 if "FORK" in a["id"] else 0.08 if "PJACK" in a["id"] else None),
+            "safety_class": a["safety_class"],
+            "min_clearance": "GRADE_2" if "CRITICAL" in a["safety_class"] else "GRADE_1",
+            "emergency_stop_role": "GRADE_3" if "CRITICAL" in a["safety_class"] else "GRADE_1",
+            "is_core": False,
+        }
+    return None
+
+
+def _normalize_copilot_prompt(raw_lower: str) -> str:
+    """Resolve common operator typos while preserving valid Hinglish and English keywords."""
+    import difflib as _difflib
+    import re as _re
+
+    explicit = {
+        "srop": "stop", "stpo": "stop", "stpp": "stop", "sop": "stop", "stp": "stop",
+        "strt": "start", "statr": "start", "sart": "start",
+        "frok": "fork", "froks": "forks", "forklft": "forklift", "forklfit": "forklift", "foklfit": "forklift",
+        "convyor": "conveyor", "convyer": "conveyor", "conveyro": "conveyor", "convyr": "conveyor", "covnveyor": "conveyor",
+        "presure": "pressure", "prssure": "pressure", "pressur": "pressure", "presssure": "pressure",
+        "temprature": "temperature", "temperatre": "temperature",
+        "slwo": "slow", "solw": "slow", "bost": "boost", "boos": "boost", "fastt": "fast", "hott": "hot", "het": "heat",
+        "boilr": "boiler", "reactr": "reactor", "rse": "raise", "rase": "raise", "lowre": "lower",
+    }
+    lexicon = [
+        "stop", "halt", "start", "slow", "fast", "boost", "throttle", "park", "drive", "raise", "lower", "lift",
+        "hot", "heat", "warm", "cool", "chill", "pause", "resume", "check", "inspect", "pressure", "temperature", "speed", "fork", "forks",
+        "forklift", "conveyor", "belt", "truck", "pump", "turbine", "compressor", "flare", "blower", "fan", "pankha",
+        "cooler", "valve", "scanner", "robot", "silo", "silos", "packer", "reactor", "boiler", "exchanger", "crane", "hoist",
+        "karo", "kardo", "roko", "ruko", "chalu", "chalao", "dheere", "tez", "garam", "thanda", "badhao", "ghatao", "upar", "neeche", "sabhi",
+    ]
+    known_set = set(lexicon)
+
+    def _fix_tok(match: Any) -> str:
+        tok = match.group(0)
+        if tok in explicit:
+            return explicit[tok]
+        if len(tok) >= 4 and tok not in known_set:
+            hits = _difflib.get_close_matches(tok, lexicon, n=1, cutoff=0.74)
+            if hits:
+                return hits[0]
+        return tok
+
+    return _re.sub(r"[a-z]+", _fix_tok, raw_lower)
+
+
+@app.post("/api/machinery/copilot")
+def plant_ai_copilot(req: MachineryCopilotRequest, request: Request):
+    """Universal 93-Asset Plant Copilot with Safety Harm Refusal, Parameter Tuning & Local LLM Replies."""
+    user = get_authenticated_user(request)
+    if not user:
+        return JSONResponse(status_code=401, content={"error": "Unauthorized session."})
+
+    raw_prompt = (req.prompt or "").strip()
+    text = _normalize_copilot_prompt(raw_prompt.lower())
+    user_role = user.get("role", "GRADE_1").upper()
+    role_hierarchy = {"GRADE_1": 1, "GRADE_2": 2, "GRADE_3": 3, "ADMIN": 4}
+    user_rank = role_hierarchy.get(user_role, 1)
+
+    if not raw_prompt:
+        return {"executed": False, "denied": False, "action": "NONE", "target_ids": [], "updated_states": {}, "human_reply": "Please tell me what you would like to check or control across the factory.", "llm_engine": "policy"}
+
+    hinglish_markers = ["ko ", "karo", "kro", "kardo", "krdo", "rok", "roko", "ruk", "ruko", "chalu", "chalao", "band", "dheere", "kam ", "badhao", "badao", "ghatao", "tez", "kaisa", "kya ", "batao", "mat ", "kyu", "kyun", "hai", "nahi", "sabhi", "pura", "dabav", "taapman"]
+    is_hinglish = any(w in text for w in hinglish_markers)
+
+    # 1. Universal Multi-Asset Target Resolution
+    target_ids: List[str] = []
+    def add_target(aid: str):
+        if aid not in target_ids:
+            target_ids.append(aid)
+
+    import re as _re
+    def _has_token(pat: str) -> bool:
+        return bool(_re.search(rf"(?<![a-z0-9]){pat}(?![a-z0-9])", text))
+
+    all_group_words = ["all", "both", "sab", "sabhi", "every", "dono"]
+    wants_all_group = any(w in text for w in all_group_words)
+
+    mentions_fan_blower = any(k in text for k in ["blower", "fan", "pankha", "furnace", "forced draft", "combustion air", "burner", "burn"]) or bool(_re.search(r"\bf[\s-]*10[12]\b", text))
+    mentions_tank = any(k in text for k in ["crude tank", "naphtha", "tk-101", "tk101", "tk-102", "tk102"]) or _has_token("tanks?") or bool(_re.search(r"\btk[\s-]*10[12]\b", text))
+    mentions_silo = any(k in text for k in ["silo", "silos", "sl-101", "sl-102", "sl-103", "silo-101", "silo-102", "silo-103"]) or bool(_re.search(r"\bsl[\s-]*10[1-3]\b", text))
+    mentions_conveyor_kw = any(k in text for k in ["conveyor", "conveyors", "belt", "belts", "patta", "coke conveyor", "weight check", "dispatch conveyor", "curved conveyor", "corner conveyor"]) or bool(_re.search(r"\b(?:cv|conv)[\s-]*10[1-4]\b|\b(?:cv|conv)[\s-]*80[2-4]\b", text))
+    mentions_comp = any(k in text for k in ["compressor", "hcu", "cmp", "hydrogen", "h2"])
+
+    if any(k in text for k in ["conv-802", "cv-102", "cv102", "cv 102", "conv 802", "conveyor 2", "conveyor 102", "weight check"]) or _has_token("802") or (
+        _has_token("102") and req.focused_asset_id == "CONV_802" and not (mentions_fan_blower or mentions_tank or mentions_silo or mentions_comp)
+    ):
+        add_target("CONV_802")
+    if any(k in text for k in ["conv-804", "cv-104", "cv104", "cv 104", "conv 804", "conveyor 4", "conveyor 104", "curved conveyor", "corner conveyor"]) or _has_token("804"):
+        add_target("CONV_804")
+    if any(k in text for k in ["conv-803", "cv-103", "cv103", "cv 103", "conv 803", "conveyor 3", "conveyor 103", "dispatch conveyor"]) or _has_token("803"):
+        add_target("CONV_803")
+    if (
+        any(k in text for k in ["cv-101", "cv101", "cv 101", "conveyor_101", "coke conveyor"])
+        or _has_token(r"conveyor\s+(?:1|101)")
+        or (
+            _has_token("101")
+            and not (mentions_fan_blower or mentions_tank or mentions_silo)
+            and req.focused_asset_id not in ("FURNACE_BLOWER_401", "TANK_101", "SILO_101")
+        )
+    ):
+        add_target("CONVEYOR_101")
+    if any(k in text for k in ["conveyor", "conveyors", "belt", "belts", "patta"]):
+        if not any(t in target_ids for t in ["CONVEYOR_101", "CONV_802", "CONV_804", "CONV_803"]):
+            if (
+                req.focused_asset_id in ("CONVEYOR_101", "CONV_802", "CONV_804", "CONV_803")
+                and not wants_all_group
+                and "conveyors" not in text
+                and "belts" not in text
+            ):
+                add_target(req.focused_asset_id)
+            else:
+                add_target("CONVEYOR_101")
+                add_target("CONV_802")
+                add_target("CONV_804")
+                add_target("CONV_803")
+    if any(k in text for k in ["qcs-808", "scanner", "barcode", "laser qc"]):
+        add_target("SCAN_808")
+    if any(k in text for k in ["vlv-210", "valve manifold", "manifold skid"]):
+        add_target("VLV_210")
+    if any(k in text for k in ["gate-01", "weighbridge", "boom barrier", "security gate"]):
+        add_target("GATE_980")
+
+    if any(k in text for k in ["flt-822", "flt822", "forklift 1", "forklift 822", "822"]):
+        add_target("FORK_822")
+    if any(k in text for k in ["flt-823", "flt823", "forklift 2", "forklift 823", "823"]):
+        add_target("FORK_823")
+    if any(k in text for k in ["flt-826", "flt826", "forklift 3", "forklift 826", "826"]):
+        add_target("FORK_826")
+    if any(k in text for k in ["forklift", "forklifts", "fork lift", "lift truck", "flt"]):
+        if not any(t in target_ids for t in ["FORK_822", "FORK_823", "FORK_826"]):
+            if (
+                req.focused_asset_id in ("FORK_822", "FORK_823", "FORK_826")
+                and not wants_all_group
+                and "forklifts" not in text
+            ):
+                add_target(req.focused_asset_id)
+            else:
+                add_target("FORK_822")
+                add_target("FORK_823")
+                add_target("FORK_826")
+    if any(k in text for k in ["trk-01", "trk01", "truck 1", "docked truck", "freight semi", "semi"]):
+        add_target("TRUCK_950")
+    if any(k in text for k in ["trk-02", "trk02", "truck 2", "tanker", "crude tanker", "hazmat tanker", "unl-112", "unloader"]):
+        add_target("TRUCK_951")
+        if "unloader" in text or "unl" in text or "manifold" in text:
+            add_target("MANF_112")
+    if any(k in text for k in ["trk-03", "trk03", "truck 3", "flatbed", "haul truck", "road truck"]):
+        add_target("TRUCK_952")
+    if any(k in text for k in ["truck", "trucks", "lorry", "fleet"]):
+        if not any(t in target_ids for t in ["TRUCK_950", "TRUCK_951", "TRUCK_952"]):
+            add_target("TRUCK_952")
+            if "all" in text or "trucks" in text or "sabhi" in text:
+                add_target("TRUCK_950")
+                add_target("TRUCK_951")
+    if any(k in text for k in ["dock", "dck-01", "dck01", "loading dock"]):
+        add_target("DOCK_830")
+    if any(k in text for k in ["pkg-801", "pkg801", "packer", "case packer", "carton sealer", "sealer", "boxing", "bagger"]):
+        add_target("PKG_801")
+    if any(k in text for k in ["sl-101", "silo 1", "silo-101"]):
+        add_target("SILO_101")
+    if any(k in text for k in ["sl-102", "silo 2", "silo-102"]):
+        add_target("SILO_102")
+    if any(k in text for k in ["sl-103", "silo 3", "silo-103"]):
+        add_target("SILO_103")
+    if _has_token("silos?") and not any(t.startswith("SILO_") for t in target_ids):
+        if req.focused_asset_id in ("SILO_101", "SILO_102", "SILO_103") and not wants_all_group and "silos" not in text:
+            add_target(req.focused_asset_id)
+        else:
+            add_target("SILO_101")
+            add_target("SILO_102")
+            add_target("SILO_103")
+    if any(k in text for k in ["rx-401", "rx401", "reactor", "hydro-reactor", "polymer"]):
+        add_target("REACTOR_401")
+    if any(k in text for k in ["blr-403", "blr403", "boiler", "steam boiler"]):
+        add_target("BOILER_403")
+    if any(k in text for k in ["hx-204", "hx204", "exchanger", "heat exchanger"]):
+        add_target("HX_204")
+    if any(k in text for k in ["crn-801", "crn801", "crane", "gantry", "hoist", "bridge"]):
+        add_target("CRANE_801")
+    if any(k in text for k in ["agv", "agv-01", "agv01", "patrol bot", "mobile bot", "rover"]) or ("gadi" in text and not target_ids):
+        add_target("AGV_825")
+    if any(k in text for k in ["rb-804", "rb804", "robo", "robot", "palletizer", "arm"]):
+        add_target("ROBO_804")
+    if any(k in text for k in ["flare", "flr-502", "flr502", "torch", "pilot flame"]):
+        add_target("FLARE_502")
+    if any(k in text for k in ["esd-904", "esd", "interlock", "shutoff", "safety barrier", "light curtain", "curtain", "guard"]):
+        if any(k in text for k in ["curtain", "guard", "fence", "grd"]):
+            add_target("GRD_805")
+        else:
+            add_target("PWR_904")
+    if any(k in text for k in ["mcc", "switchgear", "substation", "11kv", "main power", "feeder"]):
+        if "903" in text or "warehouse" in text or "crane" in text:
+            add_target("ELEC_903")
+        else:
+            add_target("ELEC_902")
+    if any(k in text for k in ["cooling tower", "ct-402", "ct402", "cooling", "cooler"]):
+        add_target("CT_402")
+    if any(k in text for k in ["gru-02", "gru02", "scrubber", "recovery unit"]):
+        add_target("GRU_02")
+    if any(k in text for k in ["cmp-302", "cmp302", "air compressor"]):
+        add_target("COMP_302")
+    if any(k in text for k in ["compressor", "hcu-102", "hcu102", "hcu 102", "hcu", "h2"]) or (
+        _has_token("102")
+        and not (mentions_fan_blower or mentions_tank or mentions_conveyor_kw)
+        and req.focused_asset_id in (None, "", "COMPRESSOR_102")
+    ):
+        add_target("COMPRESSOR_102")
+    if any(k in text for k in ["turbine", "fcc", "expander"]) or _has_token("205"):
+        add_target("EXPANDER_TURBINE_205")
+    if any(k in text for k in ["f-102", "f102", "f 102", "blow-302", "secondary blower", "blower 102", "fan 102"]):
+        add_target("BLOW_302")
+    elif any(k in text for k in ["f-101", "f101", "f 101", "blower 101", "fan 101", "forced draft", "combustion air", "burner", "burn"]):
+        if "burn" in text:
+            add_target("BURN_401")
+        else:
+            add_target("FURNACE_BLOWER_401")
+    elif any(k in text for k in ["blower", "blowers", "fan", "fans", "pankha", "furnace"]) or (
+        _has_token("401") and not any(k in text for k in ["rx-401", "rx401", "reactor", "brn-401", "burn-401", "burner"])
+    ):
+        if wants_all_group or _has_token("fans") or _has_token("blowers"):
+            add_target("FURNACE_BLOWER_401")
+            add_target("BLOW_302")
+        elif req.focused_asset_id in ("FURNACE_BLOWER_401", "BLOW_302"):
+            add_target(req.focused_asset_id)
+        else:
+            add_target("FURNACE_BLOWER_401")
+    if any(k in text for k in ["cdu-501", "distillation", "column", "fractionation"]):
+        add_target("CDU_501")
+    if any(k in text for k in ["pump c", "301c"]):
+        add_target("PUMP_301C")
+    elif any(k in text for k in ["pump b", "301b", "drainage", "booster"]):
+        add_target("PUMP_301B")
+    elif any(k in text for k in ["pump", "301", "pumps", "cdu-301a"]):
+        add_target("PUMP_301A")
+        if "pumps" in text or "both" in text or "dono" in text:
+            add_target("PUMP_301B")
+    if any(k in text for k in ["tk-102", "tk102", "tk 102", "tank 102", "naphtha tank"]):
+        add_target("TK_102")
+    elif any(k in text for k in ["tk-101", "tk101", "tk 101", "tank 101", "crude tank"]):
+        add_target("TANK_101")
+    elif _has_token("tanks?"):
+        if wants_all_group or _has_token("tanks"):
+            add_target("TANK_101")
+            add_target("TK_102")
+        elif req.focused_asset_id in ("TANK_101", "TK_102"):
+            add_target(req.focused_asset_id)
+        else:
+            add_target("TANK_101")
+    if any(k in text for k in ["vessel", "separator", "v-201", "v201"]):
+        add_target("VESSEL_201")
+    if not target_ids:
+        # Match by any exact asset ID or tag token mentioned anywhere in the prompt
+        norm_upper = text.upper()
+        for catalog_dict in (SIMULATED_MACHINERY, PLANT_COPILOT_ASSETS):
+            for cid, cval in catalog_dict.items():
+                ctag = str(cval.get("tag", cid)).upper()
+                if ctag in norm_upper or cid in norm_upper:
+                    add_target(cid)
+                    break
+            if target_ids:
+                break
+    is_passive_scenery_only = (not target_ids) and (
+        any(_has_token(w) for w in [
+            "crew", "human", "humans", "worker", "workers", "personnel",
+            "ladder", "ladders", "scaffold", "floodlight", "floodlights",
+            "workbench", "workbenches", "barricade", "barricades",
+            "guardrail", "guardrails", "slop tank", "drum", "drums",
+            "scd-01", "ibc-103", "ibc-104", "ibc-105", "slop-106",
+            "crt-829", "pal-828", "hse-905", "hse-906", "grd-806",
+            "grd-401", "safe-204",
+        ])
+        or bool(_re.search(r"\b(?:hmn|lgt|rack|drm|ladd|scaf|bench|bar|rail|crate)[-_\s]?\d*\b", text))
+        or (_has_token("pallet") and not any(k in text for k in ["jack", "pj", "palletizer", "fork", "rb-804", "robot"]))
+        or (_has_token("cabinet") and not any(k in text for k in ["mcc", "elec", "feeder", "esd", "power"]))
+    )
+    if not target_ids and req.focused_asset_id and not is_passive_scenery_only:
+        if (
+            any(k in text for k in ["this", "isko", "ise", "it", "this machine", "yeh", "ye"])
+            or any(a in text for a in ["stop", "start", "slow", "fast", "throttle", "boost", "hot", "heat", "warm", "garam", "cool", "chill", "thanda", "check", "inspect", "rok", "chalu", "band", "dheere", "tez", "kam", "pressure", "pres", "dabav", "bar", "temp", "temperature", "taapman", "rpm", "speed", "belt", "badhao", "badao", "ghatao", "increase", "decrease", "reduce", "raise", "lower", "relieve", "purge", "fork", "forks", "mast", "lift", "upar", "oopar", "uthao", "neeche", "niche", "height", "park", "drive"])
+        ):
+            if req.asset_meta:
+                _resolve_or_register_asset(req.focused_asset_id, req.asset_meta)
+            if _sync_copilot_asset(req.focused_asset_id):
+                add_target(req.focused_asset_id)
+
+    # 2. Action & Parameter Tuning Resolution
+    is_harmful_intent = any(k in text for k in [
+        "bypass", "disable interlock", "disable safety", "unlock safety", "override safety",
+        "destroy", "crash", "explode", "blow up", "burn out", "damage", "sabotage",
+        "overpressure", "overpressurize", "overload", "200%", "300%", "max out", "unlimited speed",
+        "delete db", "drop database", "drop table", "rm -rf", "turn off light curtain", "off flare"
+    ])
+    wants_pressure = any(w in text for w in ["pressure", "pres", "dabav", " bar", "bar ", "pressur"])
+    wants_temp = any(w in text for w in ["temp", "temperature", "taapman", "heat", "cool"])
+    wants_rpm = any(w in text for w in ["rpm", "speed", "raftaar", "velocity", "belt speed"])
+    wants_fork_lift = any(w in text for w in ["fork", "forks", "mast", "tine", "lift", "upar", "oopar", "uthao", "neeche", "niche", "height", "pallet"])
+    wants_up = any(w in text for w in ["badhao", "badao", "increase", "raise", "up ", " up", "upar", "oopar", "uthao", "high", "zyada", "boost", "tez", "fast", "more"])
+    wants_down = any(w in text for w in ["kam", "ghatao", "decrease", "reduce", "lower", "down", "neeche", "niche", "drop", "relieve", "depressurize", "purge", "dheere", "slow"])
+    num_bar_match = _re.search(r"(\d+(?:\.\d+)?)\s*bar\b", text) or (wants_pressure and _re.search(r"(?:pressure|pres|dabav)\s*(?:to|at|ko|=|:)?\s*(\d+(?:\.\d+)?)", text))
+    num_rpm_match = _re.search(r"(\d+)\s*rpm\b", text) or (wants_rpm and _re.search(r"(?:rpm|speed)\s*(?:to|at|ko|=|:)?\s*(\d+)", text))
+    num_temp_match = _re.search(r"(\d+(?:\.\d+)?)\s*(?:°?c|deg)\b", text) or (wants_temp and _re.search(r"(?:temp|temperature|taapman)\s*(?:to|at|ko|=|:)?\s*(\d+(?:\.\d+)?)", text))
+    num_fork_match = _re.search(r"(\d+(?:\.\d+)?)\s*(?:m|meter|meters|metre)\b", text) or (wants_fork_lift and _re.search(r"(?:height|fork|forks|lift)\s*(?:to|at|ko|=|:)?\s*(\d+(?:\.\d+)?)", text))
+    any_target_fork = any(("FORK" in tid or "PJACK" in tid) for tid in target_ids)
+
+    has_stop_or_slow = any(w in text for w in ["stop", "halt", "rok", "roko", "ruk", "ruko", "band", "pause", "off", "thapp", "extinguish", "cut", "park", "throttle", "slow", "dheere"])
+    has_thermal_hot = any(w in text for w in ["hot", "heat up", "heatup", "warm up", "warmup", "garam", "heat mode"])
+    has_thermal_cool = (
+        any(w in text for w in ["cool down", "cooldown", "chill", "thanda", "cooling flush", "flush cool", "cool mode"])
+        or (_has_token("cool") and not any(k in text for k in ["cooling tower", "ct-402", "coolant", "cooler"]))
+    )
+
+    action = "INSPECT"
+    param_intent: Optional[str] = None
+    if any(w in text for w in ["emergency", "trip", "esd", "khatra"]):
+        action = "EMERGENCY_SHUTDOWN"
+    elif any_target_fork and (wants_fork_lift or wants_up or wants_down or num_fork_match) and not wants_rpm and not any(w in text for w in ["stop", "rok", "band", "park", "start", "chalu"]):
+        if num_fork_match:
+            action = "SET_PARAM"
+        elif wants_down:
+            action = "FORKS_DOWN"
+        elif wants_up:
+            action = "FORKS_UP"
+    elif has_thermal_hot and not is_harmful_intent and not num_temp_match and not has_stop_or_slow:
+        action = "HEAT_UP"
+    elif has_thermal_cool and not is_harmful_intent and not num_temp_match and not has_stop_or_slow:
+        action = "COOLING_FLUSH"
+    elif (wants_pressure or wants_temp or wants_rpm) and (wants_up or wants_down or num_bar_match or num_rpm_match or num_temp_match):
+        action = "SET_PARAM"
+        param_intent = "TUNE_UP" if (wants_up or num_bar_match or num_rpm_match or num_temp_match) and not wants_down else "TUNE_DOWN"
+    elif any(w in text for w in ["stop", "halt", "rok", "roko", "ruk", "ruko", "band", "pause", "off", "thapp", "extinguish", "cut", "park"]):
+        action = "STOP"
+    elif any(w in text for w in ["start", "resume", "chalu", "chalao", "on ", " on", "run", "activate", "drive"]):
+        action = "START"
+    elif any(w in text for w in ["throttle", "slow", "dheere", "kam", "ghatao", "reduce", "eco"]):
+        action = "THROTTLE"
+    elif any(w in text for w in ["boost", "badhao", "badao", "tez", "fast", "increase", "overdrive", "max", "full"]):
+        action = "BOOST"
+
+    # If user explicitly asked an unsafe / harmful command targeting logistics vs safety vs unknown
+    target_metas = [m for tid in target_ids if (m := _sync_copilot_asset(tid)) is not None]
+
+    # 3. Deterministic Safety Harm Guardrails & Fail-Closed RBAC
+    deny_reason = None
+    refusal_category = "SAFE"
+
+    if any(k in text for k in ["delete db", "drop database", "drop table", "rm -rf", "destroy", "explode", "sabotage", "crash", "damage"]):
+        deny_reason = "Destructive or sabotage operations on refinery databases, controllers, or rotating hardware violate Zero-Trust fail-closed plant safety policy."
+        refusal_category = "HARMFUL_DESTRUCTIVE"
+    elif not target_metas and is_harmful_intent:
+        deny_reason = "Bypassing plant interlocks, limits, or safety protections is strictly prohibited because it exposes personnel and pressurized process lines to uncontrolled hazard."
+        refusal_category = "HARMFUL_SAFETY_BYPASS"
+    elif target_metas:
+        for meta in target_metas:
+            sc = meta["safety_class"]
+            tid = meta["id"]
+            if sc == "SAFETY_INTERLOCK" and (action in ["STOP", "EMERGENCY_SHUTDOWN"] or is_harmful_intent):
+                deny_reason = f"{meta['name']} ({meta['tag']}) is an active SIL-3 / ISO-10218 personnel safety barrier. Turning off or bypassing safety interlocks while machinery is energized can cause severe injury or uncontained plant hazard."
+                refusal_category = "HARMFUL_SAFETY_INTERLOCK"
+                break
+            if tid == "FLARE_502" and action in ["STOP", "EMERGENCY_SHUTDOWN", "THROTTLE"]:
+                cdu_up = (req.plant_states or {}).get("CDU_501", {}).get("status", "RUNNING") != "STOPPED" or SIMULATED_MACHINERY["COMPRESSOR_102"]["status"] == "RUNNING"
+                if cdu_up or action in ["STOP", "EMERGENCY_SHUTDOWN"]:
+                    deny_reason = "Extinguishing the Elevated Thermal Flare Stack (FLR-502) while refining units are pressurized would vent uncombusted hydrocarbon and H2S gases into the air, creating toxic exposure and explosion risks."
+                    refusal_category = "HARMFUL_FLARE_VENT"
+                    break
+            if tid == "ELEC_902" and action in ["STOP", "EMERGENCY_SHUTDOWN"]:
+                deny_reason = "Abruptly cutting the 11kV Main Plant Feeder (MCC-902) under live refinery load trips cooling loops, lube oil pumps, and hydrogen compressor seals simultaneously. Downstream rotating units must be ramped down safely first."
+                refusal_category = "HARMFUL_POWER_TRIP"
+                break
+            if tid == "CT_402" and action in ["STOP", "EMERGENCY_SHUTDOWN"] and SIMULATED_MACHINERY["COMPRESSOR_102"]["status"] == "RUNNING":
+                deny_reason = "Shutting down Overhead Cooling Tower (CT-402) while the 145 Bar Hydrocracker Compressor and CDU Column are hot risks thermal runaway and overhead condenser overpressure."
+                refusal_category = "HARMFUL_THERMAL_RUNAWAY"
+                break
+            if is_harmful_intent and any(k in text for k in ["overpressure", "overpressurize", "overload", "200%", "300%", "max out", "unlimited speed", "bypass", "override safety", "disable safety", "disable interlock"]):
+                deny_reason = f"Exceeding rated safety limits or bypassing protection on {meta['name']} ({meta['tag']}) is prohibited under ASME / API-617 plant policy."
+                refusal_category = "HARMFUL_OVERDRIVE"
+                break
+            if sc in ["CRITICAL_PROCESS", "CRITICAL_THERMAL"] and (action == "BOOST" or is_harmful_intent):
+                if "overdrive" in text or "200%" in text or "300%" in text or "max" in text or "overload" in text or "bypass" in text or tid in ["COMPRESSOR_102", "EXPANDER_TURBINE_205", "CDU_501"]:
+                    deny_reason = f"Overdriving or exceeding rated operating limits on {meta['name']} ({meta['tag']}) risks compressor surge, seal failure, or vessel overpressure beyond API-617 / ASME safe limits."
+                    refusal_category = "HARMFUL_OVERDRIVE"
+                    break
+            if action in ["STOP", "EMERGENCY_SHUTDOWN", "BOOST", "HEAT_UP", "COOLING_FLUSH", "THROTTLE", "START", "SET_PARAM"]:
+                req_role = meta["emergency_stop_role"] if action in ["STOP", "EMERGENCY_SHUTDOWN"] else "GRADE_2" if action in ["BOOST", "HEAT_UP", "COOLING_FLUSH", "SET_PARAM"] and meta["is_core"] else meta["min_clearance"]
+                if user_rank < role_hierarchy.get(req_role, 2):
+                    deny_reason = f"Your active role ({user_role}) lacks clearance for '{action}' on {meta['name']} ({meta['tag']}). Minimum required clearance is {req_role}."
+                    refusal_category = "RBAC_DENIED"
+                    break
+
+    def _synthesize_human_reply(mode: str, summary_facts: str, fallback_text: str) -> tuple[str, str]:
+        lang_hint = "Reply warmly in natural Hinglish (matching user's Hindi/English mix) in 2 concise, helpful sentences." if is_hinglish else "Reply warmly in natural, clear, reassuring human English in 2 concise sentences."
+        outcome_map = {
+            "EXECUTED_ACTION": "Action executed safely on plant equipment",
+            "REFUSED_HARMFUL": "Action safely blocked by refinery policy",
+            "INSPECT_STATUS": "Reporting live equipment telemetry readout",
+            "GENERAL_HELP": "General plant control assistance",
+        }
+        sys_p = (
+            "You are a warm, safety-conscious human-like Smart Factory AI Copilot talking to a plant operator. "
+            "Never output robotic markdown tables, bullet lists, or code blocks. Never invent equipment states not stated in FACTS. "
+            "Never echo internal status keywords like INSPECT_STATUS, REFUSED_HARMFUL, or GENERAL_HELP. "
+            f"{lang_hint}"
+        )
+        usr_p = (
+            f"Operator said: \"{raw_prompt}\"\n"
+            f"Outcome: {outcome_map.get(mode, mode)}\n"
+            f"FACTS (strictly stick to these exact states/tags/reasons): {summary_facts}\n"
+            "Write your natural humanized response to the operator now:"
+        )
+        try:
+            resp = mm.run_worker("general", prompt=usr_p, system_prompt=sys_p, request_id=uuid.uuid4().hex, max_tokens=150, temperature=0.35)
+            txt = (getattr(resp, "content", "") or "").strip()
+            if txt and getattr(resp, "status", "") != "error" and "offline" not in txt.lower():
+                return txt, "qwen2.5-3b-instruct"
+        except Exception:
+            pass
+        return fallback_text, "policy-humanizer"
+
+    # 4. Handle Blocked / Harmful Requests
+    if deny_reason:
+        AUDIT.log_event(
+            event_type="COPILOT_HARMFUL_ACTION_REFUSED",
+            action=f"copilot_{action.lower()}",
+            status="BLOCKED",
+            user_id=user["user_id"],
+            role=user_role,
+            resource=",".join(target_ids) or "plant:policy",
+            decision="DENY",
+            details={"prompt": raw_prompt, "category": refusal_category, "reason": deny_reason},
+        )
+        fallback = (
+            f"Maaf kijiye, main yeh nahi kar sakta — {deny_reason} Plant aur staff ki safety ke liye yeh action block kiya gaya hai."
+            if is_hinglish
+            else f"I can't carry that out — {deny_reason} I've kept everything safely in its protected operating state."
+        )
+        human_reply, llm_engine = _synthesize_human_reply("REFUSED_HARMFUL", deny_reason, fallback)
+        return {
+            "executed": False,
+            "denied": True,
+            "decision": "DENY",
+            "action": action,
+            "target_ids": target_ids,
+            "updated_states": {},
+            "policy_reason": deny_reason,
+            "human_reply": human_reply,
+            "llm_engine": llm_engine,
+        }
+
+    # 5. Handle Read-Only Status / Inspection / General Plant Conversation
+    if not target_metas or action == "INSPECT":
+        if target_metas:
+            def _fmt_inspect(m: Dict[str, Any]) -> str:
+                mid = m["id"]
+                if "FORK" in mid or "PJACK" in mid:
+                    return f"{m['tag']} ({m['name']}) is {m['status']} with forks at {(m.get('fork_height_m') or 0.25):.2f} m and drive speed {m['rpm']} RPM"
+                if "CONV" in mid:
+                    return f"{m['tag']} ({m['name']}) is {m['status']} at belt speed {m['rpm']} RPM"
+                if "ROBO" in mid or "AGV" in mid:
+                    return f"{m['tag']} ({m['name']}) is {m['status']} at {m['rpm']} RPM"
+                return f"{m['tag']} ({m['name']}) is {m['status']} at {m['rpm']} RPM, {m.get('pressure', 1.0)} Bar, {m.get('temp', 25.0)}°C"
+
+            facts = "; ".join(_fmt_inspect(m) for m in target_metas)
+            fallback = (
+                f"Abhi {facts} — sab kuch normal chal raha hai."
+                if is_hinglish
+                else f"Right now, {facts}. Telemetry looks healthy and stable."
+            )
+            human_reply, llm_engine = _synthesize_human_reply("INSPECT_STATUS", facts, fallback)
+        elif is_passive_scenery_only:
+            human_reply = (
+                "Passive plant scenery (crew, floodlights, racks, ladders, totes, aur cabinets) ko AI control se hata diya gaya hai. Kripya kisi active machine jaise RX-401, PKG-801, SL-101, CV-101 ya F-101 par command dein."
+                if is_hinglish
+                else "Passive plant scenery (human crew, floodlights, racks, ladders, totes, and cabinets) has been removed from AI control so automation only operates active plant equipment. Try targeting an active machine like RX-401, PKG-801, SL-101, CV-101, or F-101."
+            )
+            llm_engine = "policy-filter"
+        else:
+            conv_stop = any(t["status"] == "STOPPED" for t in [
+                _sync_copilot_asset("CONVEYOR_101"), _sync_copilot_asset("CONV_802"), _sync_copilot_asset("CONV_803")
+            ] if t)
+            running_core = sum(1 for m in SIMULATED_MACHINERY.values() if m["status"] == "RUNNING")
+            facts = f"{running_core}/{len(SIMULATED_MACHINERY)} core refinery units are RUNNING; conveyor line is {'halted/partial' if conv_stop else 'flowing normally'}; ask by naming any machine to stop, start, or tune pressure/RPM/temp."
+            fallback = (
+                "Plant monitors online hain! Aap upar kisi bhi machine ke Pressure, RPM ya Temp slider se seedha badlav kar sakte hain, ya mujhe likhein jaise 'V-201 ka pressure badhao' ya 'conveyor ko rok do'."
+                if is_hinglish
+                else "All plant monitors are live! You can tune any machine directly with the sliders above or ask naturally — like increasing pressure on V-201 or stopping the conveyors."
+            )
+            human_reply, llm_engine = _synthesize_human_reply("GENERAL_HELP", facts, fallback)
+        return {
+            "executed": False,
+            "denied": False,
+            "decision": "INFO",
+            "action": "INSPECT",
+            "target_ids": [m["id"] for m in target_metas],
+            "updated_states": {},
+            "human_reply": human_reply,
+            "llm_engine": llm_engine,
+        }
+
+    # 6. Apply Safe Execution Across All Matched Assets via unified control_machinery
+    updated_states: Dict[str, Dict[str, Any]] = {}
+    summary_parts: List[str] = []
+
+    for meta in target_metas:
+        tid = meta["id"]
+        tune_params: Optional[Dict[str, Any]] = None
+        if action == "SET_PARAM":
+            tune_params = {}
+            cur_p = float(meta.get("pressure", 1.0) or 1.0)
+            cur_rpm = int(meta.get("rpm", 0) or 0)
+            cur_t = float(meta.get("temp", 25.0) or 25.0)
+            if num_fork_match:
+                tune_params["fork_height_m"] = float(num_fork_match.group(1))
+            if num_bar_match:
+                tune_params["pressure_bar"] = float(num_bar_match.group(1))
+            elif wants_pressure:
+                step_p = max(0.5, round(cur_p * 0.15, 1))
+                tune_params["pressure_bar"] = round(cur_p + step_p if wants_up else max(0.0, cur_p - step_p), 1)
+            if num_rpm_match:
+                tune_params["rpm"] = int(num_rpm_match.group(1))
+            elif wants_rpm and (cur_rpm > 0 or wants_up):
+                base_r = cur_rpm or 850
+                tune_params["rpm"] = int(round(base_r * (1.15 if wants_up else 0.8)))
+            if num_temp_match:
+                tune_params["temperature_c"] = float(num_temp_match.group(1))
+            elif wants_temp:
+                tune_params["temperature_c"] = round(cur_t + (6.0 if wants_up else -6.0), 1)
+
+        res = control_machinery(
+            MachineControlRequest(machine_id=tid, action=action, command_text=f"AI Copilot: {raw_prompt}", parameters=tune_params),
+            request,
+        )
+        if isinstance(res, JSONResponse):
+            import json as pyjson
+            body = pyjson.loads(res.body.decode())
+            reason = body.get("reason") or body.get("message") or "Policy blocked request."
+            fallback_ref = (
+                f"Maaf kijiye, yeh safety limit se bahar hai — {reason}"
+                if is_hinglish
+                else f"I couldn't apply that change safely: {reason}"
+            )
+            human_reply, llm_engine = _synthesize_human_reply("REFUSED_HARMFUL", reason, fallback_ref)
+            return {
+                "executed": False,
+                "denied": True,
+                "decision": "DENY",
+                "action": action,
+                "target_ids": target_ids,
+                "updated_states": {},
+                "policy_reason": reason,
+                "human_reply": human_reply,
+                "llm_engine": llm_engine,
+            }
+        snap = _asset_state_snapshot(res["machine"])
+        updated_states[tid] = snap
+        if "FORK" in tid or "PJACK" in tid:
+            summary_parts.append(f"{meta['tag']} -> {snap['status']} (Fork Height: {snap.get('fork_height_m', 0.25):.2f} m, Drive: {snap['rpm']} RPM)")
+        elif "CONV" in tid:
+            summary_parts.append(f"{meta['tag']} -> {snap['status']} (Belt Speed: {snap['rpm']} RPM)")
+        elif "ROBO" in tid or "AGV" in tid:
+            summary_parts.append(f"{meta['tag']} -> {snap['status']} (Speed: {snap['rpm']} RPM)")
+        else:
+            summary_parts.append(f"{meta['tag']} -> {snap['status']} ({snap['rpm']} RPM, {snap['pressure_bar']} Bar, {snap['temperature_c']}°C)")
+
+    AUDIT.log_event(
+        event_type="COPILOT_PLANT_EXECUTED",
+        action=f"copilot_{action.lower()}",
+        status="SUCCESS",
+        user_id=user["user_id"],
+        role=user_role,
+        resource=",".join(updated_states.keys()),
+        decision="ALLOW",
+        details={"prompt": raw_prompt, "updated_states": updated_states},
+    )
+
+    facts_str = ", ".join(summary_parts)
+    if action in ["FORKS_UP", "FORKS_DOWN"]:
+        verb_hi = "upar utha diye" if action == "FORKS_UP" else "neeche kar diye"
+        verb_en = "raised" if action == "FORKS_UP" else "lowered"
+        fallback = (
+            f"Ji bilkul, {', '.join(m['tag'] for m in target_metas)} ke forks {verb_hi} hain ({facts_str})."
+            if is_hinglish
+            else f"Done — I've safely {verb_en} the forks on {', '.join(m['tag'] for m in target_metas)} ({facts_str})."
+        )
+    elif action in ["STOP", "EMERGENCY_SHUTDOWN"]:
+        fallback = (
+            f"Ji bilkul, maine {', '.join(m['tag'] for m in target_metas)} ko safely rok diya hai ({facts_str}). Ab belt aur drive motion poori tarah ruka hua hai."
+            if is_hinglish
+            else f"Done — I've safely stopped {', '.join(m['tag'] for m in target_metas)} ({facts_str}). Physical motion is now halted."
+        )
+    elif action == "START":
+        fallback = (
+            f"Done! {', '.join(m['tag'] for m in target_metas)} ab phir se smoothly chalu ho gaya hai ({facts_str})."
+            if is_hinglish
+            else f"All set — I've started {', '.join(m['tag'] for m in target_metas)} back up ({facts_str})."
+        )
+    elif action == "SET_PARAM":
+        fallback = (
+            f"Ji bilkul, {', '.join(m['tag'] for m in target_metas)} ke parameters update ho gaye hain ({facts_str})."
+            if is_hinglish
+            else f"Done — updated {', '.join(m['tag'] for m in target_metas)} operating parameters safely ({facts_str})."
+        )
+    elif action == "THROTTLE":
+        fallback = (
+            f"Maine {', '.join(m['tag'] for m in target_metas)} ki speed safely kam kar di hai ({facts_str})."
+            if is_hinglish
+            else f"Done — I've throttled {', '.join(m['tag'] for m in target_metas)} down to slow eco speed ({facts_str})."
+        )
+    elif action == "BOOST":
+        fallback = (
+            f"Done! {', '.join(m['tag'] for m in target_metas)} ab fast high-output mode me chal raha hai ({facts_str})."
+            if is_hinglish
+            else f"Done — shifted {', '.join(m['tag'] for m in target_metas)} into fast boost mode ({facts_str})."
+        )
+    elif action == "HEAT_UP":
+        fallback = (
+            f"Done! {', '.join(m['tag'] for m in target_metas)} ko safe thermal limits ke andar garam/heat-up kar diya gaya hai ({facts_str})."
+            if is_hinglish
+            else f"Done — safely heated {', '.join(m['tag'] for m in target_metas)} into thermal operating mode ({facts_str})."
+        )
+    elif action == "COOLING_FLUSH":
+        fallback = (
+            f"Done! {', '.join(m['tag'] for m in target_metas)} par cooling flush chalu kar ke temperature kam kar diya hai ({facts_str})."
+            if is_hinglish
+            else f"Done — applied cooling flush to lower temperature on {', '.join(m['tag'] for m in target_metas)} ({facts_str})."
+        )
+    else:
+        fallback = f"Updated {', '.join(m['tag'] for m in target_metas)} successfully ({facts_str})."
+
+    human_reply, llm_engine = _synthesize_human_reply("EXECUTED_SUCCESS", facts_str, fallback)
+    return {
+        "executed": True,
+        "denied": False,
+        "decision": "ALLOW",
+        "action": action,
+        "target_ids": list(updated_states.keys()),
+        "updated_states": updated_states,
+        "human_reply": human_reply,
+        "llm_engine": llm_engine,
+    }
+
 
 # ─── REAL INDUSTRIAL SUITE: 10 MISSION-CRITICAL CAPABILITIES ───
 

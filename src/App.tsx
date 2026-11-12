@@ -163,6 +163,22 @@ const DEFAULT_MODELS: WorkerModel[] = [
 
 const DEFAULT_MACHINERY = [
   {
+    id: 'TANK_101',
+    name: 'Raw Crude Intermediate Buffer Storage Tank (TK-101)',
+    unit: 'Tank Farm & Buffer Storage',
+    status: 'RUNNING',
+    rpm: 0,
+    vibration_mms: 0.22,
+    pressure_bar: 2.4,
+    temperature_c: 32.5,
+    flow_rate_m3h: 1800.0,
+    lube_oil_pressure_bar: 0,
+    health_index: 97,
+    gas_detector_ppm: 0.4,
+    min_clearance: 'GRADE_1',
+    emergency_stop_role: 'GRADE_2'
+  },
+  {
     id: 'PUMP_301A',
     name: 'Crude Feed Charge Pump (CDU-301A)',
     unit: 'Crude Distillation Unit',
@@ -179,24 +195,24 @@ const DEFAULT_MACHINERY = [
     emergency_stop_role: 'GRADE_2'
   },
   {
-    id: 'COMPRESSOR_102',
-    name: 'Hydrocracker Multi-Stage H2 Compressor',
-    unit: 'Hydrocracker Unit (HCU)',
+    id: 'PUMP_301B',
+    name: 'Condensate Booster & Skid Drainage (CDU-301B)',
+    unit: 'Auxiliary Pump Bay',
     status: 'RUNNING',
-    rpm: 11400,
-    vibration_mms: 3.1,
-    pressure_bar: 145.0,
-    temperature_c: 142.8,
-    flow_rate_m3h: 850.0,
-    lube_oil_pressure_bar: 4.5,
-    health_index: 88,
-    gas_detector_ppm: 0.8,
-    min_clearance: 'GRADE_3',
-    emergency_stop_role: 'GRADE_3'
+    rpm: 1450,
+    vibration_mms: 1.14,
+    pressure_bar: 12.5,
+    temperature_c: 48.2,
+    flow_rate_m3h: 210.0,
+    lube_oil_pressure_bar: 3.2,
+    health_index: 95,
+    gas_detector_ppm: 1.0,
+    min_clearance: 'GRADE_1',
+    emergency_stop_role: 'GRADE_2'
   },
   {
     id: 'FURNACE_BLOWER_401',
-    name: 'Atmospheric Heater Draft Forced Blower',
+    name: 'Atmospheric Heater Draft Forced Blower (F-101)',
     unit: 'Furnace F-101',
     status: 'RUNNING',
     rpm: 1450,
@@ -211,8 +227,40 @@ const DEFAULT_MACHINERY = [
     emergency_stop_role: 'GRADE_2'
   },
   {
+    id: 'COMPRESSOR_102',
+    name: 'Hydrocracker Multi-Stage H2 Compressor (HCU-102)',
+    unit: 'Hydrocracker Unit (HCU)',
+    status: 'RUNNING',
+    rpm: 11400,
+    vibration_mms: 3.1,
+    pressure_bar: 145.0,
+    temperature_c: 142.8,
+    flow_rate_m3h: 850.0,
+    lube_oil_pressure_bar: 4.5,
+    health_index: 88,
+    gas_detector_ppm: 0.8,
+    min_clearance: 'GRADE_3',
+    emergency_stop_role: 'GRADE_3'
+  },
+  {
+    id: 'VESSEL_201',
+    name: 'High-Pressure Hydrotreater Separator Drum (V-201)',
+    unit: 'Gas-Liquid Separation',
+    status: 'RUNNING',
+    rpm: 0,
+    vibration_mms: 0.45,
+    pressure_bar: 120.0,
+    temperature_c: 82.0,
+    flow_rate_m3h: 620.0,
+    lube_oil_pressure_bar: 0,
+    health_index: 98,
+    gas_detector_ppm: 0.5,
+    min_clearance: 'GRADE_2',
+    emergency_stop_role: 'GRADE_3'
+  },
+  {
     id: 'EXPANDER_TURBINE_205',
-    name: 'FCC Flue Gas Power Recovery Turbine',
+    name: 'FCC Flue Gas Power Recovery Turbine (FCCU-205)',
     unit: 'Fluid Catalytic Cracker (FCCU)',
     status: 'RUNNING',
     rpm: 4800,
@@ -225,6 +273,22 @@ const DEFAULT_MACHINERY = [
     gas_detector_ppm: 1.2,
     min_clearance: 'GRADE_3',
     emergency_stop_role: 'GRADE_3'
+  },
+  {
+    id: 'CONVEYOR_101',
+    name: 'Petroleum Coke & Sulfur Flake Conveyor (CV-101)',
+    unit: 'Solids Handling & Dispatch',
+    status: 'RUNNING',
+    rpm: 850,
+    vibration_mms: 0.85,
+    pressure_bar: 1.0,
+    temperature_c: 41.0,
+    flow_rate_m3h: 150.0,
+    lube_oil_pressure_bar: 2.5,
+    health_index: 91,
+    gas_detector_ppm: 0.2,
+    min_clearance: 'GRADE_1',
+    emergency_stop_role: 'GRADE_2'
   }
 ];
 
@@ -363,6 +427,7 @@ export default function App() {
 
   // ─── REFINERY MACHINERY SIMULATION STATE ───
   const [machineryList, setMachineryList] = useState<any[]>(DEFAULT_MACHINERY);
+  const [plantStates, setPlantStates] = useState<Record<string, { status: string; rpm: number; pressure_bar?: number; temperature_c?: number }>>({});
   const [selectedMachineId, setSelectedMachineId] = useState<string>('PUMP_301A');
   const [machineVoiceCommand, setMachineVoiceCommand] = useState<string>('');
   const [machineAiLoading, setMachineAiLoading] = useState<boolean>(false);
@@ -1304,6 +1369,9 @@ export default function App() {
         if (d.machinery && d.machinery.length > 0) {
           setMachineryList(d.machinery);
         }
+        if (d.plant_states) {
+          setPlantStates(d.plant_states);
+        }
       }
     } catch {}
   };
@@ -1409,10 +1477,14 @@ export default function App() {
 
     // Determine target machine
     let targetId = selectedMachineId;
-    if (text.includes('pump') || text.includes('301')) targetId = 'PUMP_301A';
-    else if (text.includes('compressor') || text.includes('h2') || text.includes('102')) targetId = 'COMPRESSOR_102';
-    else if (text.includes('blower') || text.includes('furnace') || text.includes('401')) targetId = 'FURNACE_BLOWER_401';
+    if (text.includes('tank') || text.includes('tk-101') || text.includes('buffer')) targetId = 'TANK_101';
+    else if (text.includes('pump b') || text.includes('drainage') || text.includes('skid') || text.includes('301b')) targetId = 'PUMP_301B';
+    else if (text.includes('pump') || text.includes('301') || text.includes('cdu-301a')) targetId = 'PUMP_301A';
+    else if (text.includes('blower') || text.includes('furnace') || text.includes('401') || text.includes('f-101')) targetId = 'FURNACE_BLOWER_401';
+    else if (text.includes('compressor') || text.includes('h2') || text.includes('102') || text.includes('hcu')) targetId = 'COMPRESSOR_102';
+    else if (text.includes('vessel') || text.includes('separator') || text.includes('201') || text.includes('drum')) targetId = 'VESSEL_201';
     else if (text.includes('turbine') || text.includes('fcc') || text.includes('205') || text.includes('expander')) targetId = 'EXPANDER_TURBINE_205';
+    else if (text.includes('conveyor') || text.includes('coke') || text.includes('sulfur') || text.includes('belt')) targetId = 'CONVEYOR_101';
 
     // Determine action & parameters
     let action = 'STOP';
@@ -2906,600 +2978,129 @@ export default function App() {
           const isSelectedThrottled = selectedMachine.status === 'THROTTLED';
 
           return (
-            <div className="flex-1 flex flex-col p-4 md:p-6 overflow-y-auto max-w-[1680px] mx-auto w-full space-y-4">
-              {/* ─── TOP NEO-BRUTALIST COMMAND DECK BANNER ─── */}
-              <div className="bg-white border-[3px] border-black shadow-[5px_5px_0px_#000000] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="bg-black text-[#FFE600] px-2 py-0.5 text-[10px] font-mono font-black uppercase tracking-widest border border-black shadow-[2px_2px_0px_#FFE600]">
-                      SCADA DECK // AIR-GAPPED
-                    </span>
-                    <span className="flex items-center space-x-1.5 px-2 py-0.5 bg-[#00E676]/20 border border-black text-black font-mono text-[10px] font-bold">
-                      <span className="w-2 h-2 rounded-full bg-[#00E676] animate-pulse" />
-                      <span>TELEMETRY STREAM: 200 Hz</span>
-                    </span>
-                  </div>
-                  <h1 className="text-2xl font-black font-mono uppercase tracking-tight text-black flex items-center space-x-2">
-                    <span>Machinery Actuators & 3D Digital Twin</span>
-                  </h1>
-                </div>
-
-                {/* Right Actions & Clearance Grade */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    onClick={async () => {
-                      try {
-                        const r = await fetch(`${API}/api/machinery/reports/export`);
-                        const d = await r.json();
-                        const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `SCADA_Shift_Report_${new Date().toISOString().slice(0, 10)}.json`;
-                        a.click();
-                      } catch (e: any) {
-                        alert(`Export error: ${e.message}`);
-                      }
-                    }}
-                    className="flex items-center space-x-1.5 px-3 py-2 bg-white text-black border-2 border-black font-mono text-xs font-bold uppercase shadow-[3px_3px_0px_#000000] hover:bg-[#FFE600] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
-                    title="Export SCADA Shift Telemetry Report"
-                  >
-                    <Download className="w-3.5 h-3.5 text-black" />
-                    <span>Export Shift Logs</span>
-                  </button>
-
-                  <button
-                    onClick={async () => {
-                      if (!window.confirm('⚠️ CONFIRM EMERGENCY PLANT-WIDE SHUTDOWN (ESD)?')) return;
-                      try {
-                        const r = await fetch(`${API}/api/machinery/emergency-fleet-trip`, {
-                          method: 'POST',
-                          headers: authHeaders({ 'Content-Type': 'application/json' })
-                        });
-                        const d = await r.json();
-                        if (d.success) {
-                          setMachineActionBanner({
-                            type: 'blocked',
-                            title: '🚨 PLANT-WIDE ESD TRIPPED',
-                            description: d.message
-                          });
-                          fetchMachinery();
-                        } else {
-                          setMachineActionBanner({
-                            type: 'blocked',
-                            title: 'Policy Blocked ESD',
-                            description: d.message || 'Requires Grade 3 or Admin clearance.'
-                          });
-                        }
-                      } catch (e: any) {
-                        alert(`ESD Trip Error: ${e.message}`);
-                      }
-                    }}
-                    className="flex items-center space-x-1.5 px-4 py-2 bg-[#FF3366] text-white border-2 border-black font-mono text-xs font-black uppercase shadow-[4px_4px_0px_#000000] hover:bg-black active:translate-x-1 active:translate-y-1 transition-all cursor-pointer"
-                    title="Trigger Plant-Wide Emergency Shutdown (Requires Grade 3+)"
-                  >
-                    <Octagon className="w-4 h-4 text-white fill-current" />
-                    <span>EMERGENCY PLANT ESD</span>
-                  </button>
-
-                  {/* Clearance Badge */}
-                  <div className="flex items-center space-x-2 bg-white px-3 py-1.5 border-2 border-black shadow-[3px_3px_0px_#000000]">
-                    <Shield className="w-4 h-4 text-black" />
-                    <div>
-                      <div className="text-[9px] uppercase font-mono font-bold text-slate-500 leading-none">CLEARANCE</div>
-                      <div className="text-xs font-black font-mono text-black leading-tight">{currentUser.role}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* ─── CENTRAL POLICY ACTION BANNER ─── */}
-              <AnimatePresence>
-                {machineActionBanner && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    className={`p-3.5 border-2 border-black shadow-[4px_4px_0px_#000000] flex items-center justify-between text-xs font-mono ${
-                      machineActionBanner.type === 'success'
-                        ? 'bg-[#00E676] text-black'
-                        : 'bg-[#FF3366] text-white'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-3">
-                      {machineActionBanner.type === 'success' ? (
-                        <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
-                      ) : (
-                        <ShieldAlert className="w-5 h-5 text-white shrink-0 animate-bounce" />
-                      )}
-                      <div>
-                        <div className="font-black text-sm uppercase tracking-wide flex items-center space-x-2">
-                          <span>{machineActionBanner.title}</span>
-                          <span className={`text-[9px] px-2 py-0.5 border border-black font-black uppercase ${
-                            machineActionBanner.type === 'success' ? 'bg-black text-[#00E676]' : 'bg-black text-[#FF3366]'
-                          }`}>
-                            {machineActionBanner.type === 'success' ? 'POLICY VERIFIED' : 'FAIL-CLOSED INTERCEPT'}
-                          </span>
-                        </div>
-                        <p className="text-xs font-medium opacity-95">{machineActionBanner.description}</p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => setMachineActionBanner(null)}
-                      className="p-1 border border-black bg-white text-black hover:bg-slate-200 cursor-pointer shadow-[1px_1px_0px_#000000]"
+            <div className="flex-1 flex flex-col items-center justify-center w-full h-full min-h-0 p-2 md:p-3 overflow-hidden relative bg-[#eef5fc]">
+              {/* ─── FULL-SCREEN CENTER-MOUNTED 3D DIGITAL TWIN CANVAS (CLICK ASSET FOR AI PROMPT & SCADA) ─── */}
+              <div className="w-full h-full flex-1 min-h-[560px] max-w-[1920px] mx-auto border-2 border-black shadow-[4px_4px_0px_#000000] bg-white relative overflow-hidden flex flex-col items-center justify-center">
+                {/* Floating Policy / Actuator Status Toast (only rendered on action) */}
+                <AnimatePresence>
+                  {machineActionBanner && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      className={`absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl p-3 border-2 border-black shadow-[4px_4px_0px_#000000] flex items-center justify-between text-xs font-mono ${
+                        machineActionBanner.type === 'success'
+                          ? 'bg-[#00E676] text-black'
+                          : 'bg-[#FF3366] text-white'
+                      }`}
                     >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* ─── 2-COLUMN INDUSTRIAL BRUTALIST GRID ─── */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                {/* ─── LEFT COLUMN: REFINERY ASSETS + SCADA AI ACTUATOR (5 COLS) ─── */}
-                <div className="lg:col-span-5 space-y-4">
-                  {/* Machine Units Selector Box */}
-                  <div className="bg-white border-2 border-black shadow-[4px_4px_0px_#000000] p-3.5 space-y-2.5">
-                    <div className="flex items-center justify-between pb-2 border-b-2 border-black">
-                      <span className="text-xs font-black font-mono text-black uppercase tracking-wider flex items-center space-x-1.5">
-                        <Cpu className="w-4 h-4 text-black" />
-                        <span>Refinery Fleet Units ({machineryList.length})</span>
-                      </span>
-                      <span className="text-[10px] font-mono font-bold bg-[#FFE600] border border-black px-1.5 py-0.2 text-black">
-                        LIVE TELEMETRY
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      {machineryList.map((m) => {
-                        const isRunning = m.status === 'RUNNING';
-                        const isThrottled = m.status === 'THROTTLED';
-                        const isSelected = selectedMachineId === m.id;
-
-                        return (
-                          <div
-                            key={m.id}
-                            onClick={() => setSelectedMachineId(m.id)}
-                            className={`p-2.5 border-2 border-black transition-all cursor-pointer relative font-mono ${
-                              isSelected
-                                ? 'bg-black text-white shadow-[3px_3px_0px_#FFE600] translate-x-0.5 translate-y-0.5'
-                                : 'bg-white text-black hover:bg-[#FFE600] shadow-[3px_3px_0px_#000000]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className={`text-[10px] font-black px-1.5 py-0.2 border border-black ${
-                                isSelected ? 'bg-[#FFE600] text-black' : 'bg-black text-white'
-                              }`}>
-                                {m.id}
-                              </span>
-                              <span className={`w-2.5 h-2.5 border border-black ${
-                                isRunning ? 'bg-[#00E676] animate-pulse' : isThrottled ? 'bg-[#FFE600]' : 'bg-[#FF3366]'
-                              }`} />
-                            </div>
-                            <h4 className="text-[11px] font-black truncate mt-1.5 uppercase">{m.name}</h4>
-                            <div className={`flex justify-between items-center text-[10px] font-bold mt-1 ${isSelected ? 'text-slate-300' : 'text-slate-600'}`}>
-                              <span>{m.rpm} RPM</span>
-                              <span className={isSelected ? 'text-[#FFE600]' : 'text-rose-600'}>{m.temperature_c}°C</span>
-                            </div>
-                            <div className={`flex justify-between items-center text-[9px] mt-1 pt-1 border-t ${isSelected ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                              <span className={isSelected ? 'text-[#00F0FF] font-bold' : 'text-indigo-600 font-bold'}>HEALTH: {m.health_index || 92}%</span>
-                              <span>VIB: {m.vibration_mms} mm/s</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* SCADA AI Actuator Console */}
-                  <div className="bg-white border-2 border-black shadow-[4px_4px_0px_#000000] p-4 flex flex-col h-[520px]">
-                    {/* Chat Header */}
-                    <div className="flex items-center justify-between pb-2.5 border-b-2 border-black">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-8 h-8 bg-black text-[#FFE600] border-2 border-black flex items-center justify-center font-black shadow-[2px_2px_0px_#000000]">
-                          <Bot className="w-4 h-4" />
-                        </div>
+                      <div className="flex items-center space-x-3">
+                        {machineActionBanner.type === 'success' ? (
+                          <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
+                        ) : (
+                          <ShieldAlert className="w-5 h-5 text-white shrink-0 animate-bounce" />
+                        )}
                         <div>
-                          <div className="text-xs font-black font-mono text-black uppercase flex items-center space-x-1.5">
-                            <span>SCADA AI Actuator</span>
-                            <span className="w-2 h-2 rounded-full bg-[#00E676] border border-black" />
+                          <div className="font-black text-sm uppercase tracking-wide flex items-center space-x-2">
+                            <span>{machineActionBanner.title}</span>
+                            <span className={`text-[9px] px-2 py-0.5 border border-black font-black uppercase ${
+                              machineActionBanner.type === 'success' ? 'bg-black text-[#00E676]' : 'bg-black text-[#FF3366]'
+                            }`}>
+                              {machineActionBanner.type === 'success' ? 'POLICY VERIFIED' : 'FAIL-CLOSED INTERCEPT'}
+                            </span>
                           </div>
-                          <span className="text-[10px] font-mono text-slate-500">Target Asset: <strong>{selectedMachine.id}</strong></span>
+                          <p className="text-xs font-medium opacity-95">{machineActionBanner.description}</p>
                         </div>
                       </div>
-                      <span className="text-[9px] uppercase font-black font-mono bg-black text-[#FFE600] px-2 py-0.5 border border-black shadow-[2px_2px_0px_#000000]">
-                        {currentUser.role}
-                      </span>
-                    </div>
-
-                    {/* Chat Stream */}
-                    <div className="flex-1 overflow-y-auto py-3 space-y-2.5 text-xs font-mono pr-1">
-                      {machineChatHistory.map((item, idx) => (
-                        <div
-                          key={idx}
-                          className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                        >
-                          <div
-                            className={`max-w-[88%] p-3 border-2 border-black leading-relaxed whitespace-pre-wrap ${
-                              item.sender === 'user'
-                                ? 'bg-black text-white shadow-[3px_3px_0px_#00F0FF]'
-                                : item.status === 'blocked'
-                                ? 'bg-[#FF3366]/15 border-2 border-black text-black shadow-[3px_3px_0px_#FF3366]'
-                                : item.status === 'granted'
-                                ? 'bg-[#00E676]/20 border-2 border-black text-black shadow-[3px_3px_0px_#00E676]'
-                                : 'bg-[#F4F0EA] border-2 border-black text-black shadow-[3px_3px_0px_#000000]'
-                            }`}
-                          >
-                            <div className="text-[11px] font-medium">{item.text}</div>
-                            <div className="text-[9px] mt-1.5 pt-1 border-t border-black/20 flex items-center justify-between opacity-80">
-                              <span>{item.timestamp}</span>
-                              {item.status && (
-                                <span className={`text-[8px] uppercase px-1.5 py-0.2 border border-black font-black ${
-                                  item.status === 'granted' ? 'bg-[#00E676] text-black' : 'bg-[#FF3366] text-white'
-                                }`}>
-                                  {item.status}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Quick Command Pills */}
-                    <div className="py-2 flex items-center space-x-1.5 overflow-x-auto text-[10px] border-t-2 border-black">
-                      <span className="font-mono font-black text-black uppercase shrink-0">Command:</span>
                       <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`emergency trip ${selectedMachine.id}`)}
-                        className="px-2 py-1 bg-[#FF3366] text-white border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#000000] hover:bg-black active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
+                        onClick={() => setMachineActionBanner(null)}
+                        className="p-1 border border-black bg-white text-black hover:bg-slate-200 cursor-pointer shadow-[1px_1px_0px_#000000]"
                       >
-                        ⚡ Trip
+                        <X className="w-4 h-4" />
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`increase speed ${selectedMachine.id} by 20%`)}
-                        className="px-2 py-1 bg-[#00F0FF] text-black border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#000000] hover:bg-black hover:text-white active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-                      >
-                        🚀 Speed +20%
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`purge relief valve on ${selectedMachine.id}`)}
-                        className="px-2 py-1 bg-white text-black border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#000000] hover:bg-[#FFE600] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-                      >
-                        💨 Purge
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`lube circulate on ${selectedMachine.id}`)}
-                        className="px-2 py-1 bg-[#FFE600] text-black border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#000000] hover:bg-black hover:text-[#FFE600] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-                      >
-                        🛢️ Lube Boost
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`cooling flush ${selectedMachine.id}`)}
-                        className="px-2 py-1 bg-[#00F0FF] text-black border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#000000] hover:bg-black hover:text-white active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-                      >
-                        ❄️ Cool Flush
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`halt ${selectedMachine.id}`)}
-                        className="px-2 py-1 bg-black text-white border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#FFE600] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-                      >
-                        🛑 Halt
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMachineVoiceCommand(`start sequence ${selectedMachine.id}`)}
-                        className="px-2 py-1 bg-[#00E676] text-black border-2 border-black shrink-0 font-mono font-black text-[9px] uppercase shadow-[2px_2px_0px_#000000] hover:bg-black hover:text-[#00E676] active:translate-x-0.5 active:translate-y-0.5 cursor-pointer"
-                      >
-                        🟢 Start
-                      </button>
-                    </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
-                    {/* Chat Input Form */}
-                    <form onSubmit={handleVoiceAiCommand} className="pt-2 border-t-2 border-black flex items-center space-x-2">
-                      <div className="relative flex-1">
-                        <input
-                          type="text"
-                          value={machineVoiceCommand}
-                          onChange={(e) => setMachineVoiceCommand(e.target.value)}
-                          placeholder={`Ask AI to control ${selectedMachine.id}...`}
-                          className="w-full px-3 py-2 text-xs font-mono bg-[#F4F0EA] border-2 border-black focus:bg-white outline-none pr-8 shadow-[2px_2px_0px_#000000] placeholder-slate-500"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setMachineVoiceCommand(`AI stop ${selectedMachine.id}`)}
-                          className="absolute right-2 top-2 p-0.5 text-black hover:text-rose-600 cursor-pointer"
-                          title="Auto-fill stop prompt"
-                        >
-                          <Zap className="w-3.5 h-3.5 fill-current" />
-                        </button>
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={machineAiLoading || !machineVoiceCommand.trim()}
-                        className="px-4 py-2 bg-black text-[#FFE600] border-2 border-black font-mono font-black text-xs uppercase shadow-[3px_3px_0px_#FFE600] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center space-x-1.5"
-                      >
-                        {machineAiLoading ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Send className="w-3.5 h-3.5" />
-                        )}
-                        <span>EXEC</span>
-                      </button>
-                    </form>
-                  </div>
-
-                  {/* Security Policy Gate Banner */}
-                  <div className="p-3 bg-[#FFE600] border-2 border-black shadow-[3px_3px_0px_#000000] flex items-start space-x-2.5 font-mono text-xs text-black">
-                    <Shield className="w-4 h-4 text-black shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="font-black uppercase text-[11px] tracking-wider">Deterministic Policy Gate (IEC 62443)</h4>
-                      <p className="text-[10px] mt-0.5 leading-snug font-bold">
-                        Central RBAC clearance verifies user credential before any physical 3D twin actuator or SCADA port triggers.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ─── RIGHT COLUMN: 3D DIGITAL TWIN + TELEMETRY + ACTUATOR CONTROLS (7 COLS) ─── */}
-                <div className="lg:col-span-7 space-y-4">
-                  {/* 1. Large 3D Digital Twin Canvas Enclosure */}
-                  <div className="bg-white border-2 border-black shadow-[6px_6px_0px_#000000] p-4 flex flex-col space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-black gap-2">
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <span className="text-xs font-mono font-black text-black bg-[#FFE600] px-2 py-0.5 border border-black shadow-[2px_2px_0px_#000000]">
-                            {selectedMachine.id}
-                          </span>
-                          <span className="text-sm font-black font-mono uppercase text-black">{selectedMachine.name}</span>
-                        </div>
-                        <span className="text-[10px] font-mono text-slate-500 mt-0.5 block">{selectedMachine.unit} · Orbit 3D view with mouse drag</span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* ISO Diagnostics */}
-                        <button
-                          onClick={async () => {
-                            setIsDiagnosticsLoading(true);
-                            setActiveMachineModal('diagnostics');
-                            try {
-                              const r = await fetch(`${API}/api/machinery/diagnostics/${selectedMachine.id}`);
-                              const d = await r.json();
-                              setMachineDiagnosticsData(d);
-                            } catch (e: any) {
-                              alert(`Diagnostics error: ${e.message}`);
-                            } finally {
-                              setIsDiagnosticsLoading(false);
-                            }
-                          }}
-                          className="px-2.5 py-1.5 bg-[#00F0FF] text-black border-2 border-black font-mono text-xs font-bold uppercase shadow-[2px_2px_0px_#000000] hover:shadow-[4px_4px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1"
-                          title="View ISO 10816-3 FFT Spectrum & RUL Analytics"
-                        >
-                          <Activity className="w-3.5 h-3.5 text-black" />
-                          <span>ISO Diagnostics</span>
-                        </button>
-
-                        {/* Trip Replay */}
-                        <button
-                          onClick={async () => {
-                            setActiveMachineModal('replay');
-                            try {
-                              const r = await fetch(`${API}/api/machinery/trip-replay/${selectedMachine.id}`);
-                              const d = await r.json();
-                              setMachineReplayData(d);
-                            } catch (e: any) {
-                              alert(`Replay error: ${e.message}`);
-                            }
-                          }}
-                          className="px-2.5 py-1.5 bg-white text-black border-2 border-black font-mono text-xs font-bold uppercase shadow-[2px_2px_0px_#000000] hover:bg-[#FFE600] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1"
-                          title="Open 200 Hz Blackbox Trip Replay & Forensics"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 text-black" />
-                          <span>Trip Replay</span>
-                        </button>
-
-                        {/* CMMS Work Order */}
-                        <button
-                          onClick={() => {
-                            setWorkOrderDescription(`Mechanical vibration inspection and shaft alignment verification for ${selectedMachine.name} (${selectedMachine.unit}).`);
-                            setWorkOrderResult(null);
-                            setActiveMachineModal('work_order');
-                          }}
-                          className="px-2.5 py-1.5 bg-[#FFE600] text-black border-2 border-black font-mono text-xs font-black uppercase shadow-[2px_2px_0px_#000000] hover:shadow-[4px_4px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1"
-                          title="Generate SAP/Maximo CMMS Work Order"
-                        >
-                          <Wrench className="w-3.5 h-3.5 text-black" />
-                          <span>CMMS Order</span>
-                        </button>
-
-                        {/* Status Chip */}
-                        <span className={`px-2.5 py-1 text-xs font-mono font-black uppercase border-2 border-black shadow-[2px_2px_0px_#000000] flex items-center space-x-1.5 ${
-                          isSelectedRunning ? 'bg-[#00E676] text-black' :
-                          isSelectedThrottled ? 'bg-[#FFE600] text-black' :
-                          'bg-[#FF3366] text-white'
-                        }`}>
-                          <span className={`w-2 h-2 rounded-full border border-black ${
-                            isSelectedRunning ? 'bg-black animate-ping' : isSelectedThrottled ? 'bg-black' : 'bg-white'
-                          }`} />
-                          <span>{selectedMachine.status}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* WebGL 3D Canvas Box (Strict Brutalist Enclosure) */}
-                    <div className="border-2 border-black shadow-[4px_4px_0px_#000000] bg-[#060911] relative overflow-hidden flex flex-col items-center justify-center">
-                      <ThreeMachineCanvas machineId={selectedMachine.id} status={selectedMachine.status} rpm={selectedMachine.rpm} height={360} />
-
-                      {/* Top Overlay Badge */}
-                      <div className="absolute top-2 left-2 bg-black/80 text-[#FFE600] text-[9px] font-mono font-bold px-2 py-0.5 border border-black backdrop-blur-xs flex items-center space-x-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#00E676] animate-pulse" />
-                        <span>RENDERER: THREE.JS OPENGL // ASSET: {selectedMachine.id}</span>
-                      </div>
-
-                      {/* Live SCADA Telemetry Bar (6 Essential Sensor Channels) */}
-                      <div className="w-full bg-black px-4 py-2.5 border-t-2 border-black grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 font-mono text-[11px]">
-                        <div className="bg-[#111827] p-2 border border-slate-700 shadow-[2px_2px_0px_#000000]">
-                          <span className="text-slate-400 text-[9px] block uppercase font-bold">RPM SHAFT</span>
-                          <span className={`font-black text-xs ${isSelectedRunning ? 'text-[#00E676]' : 'text-slate-500'}`}>{selectedMachine.rpm}</span>
-                        </div>
-                        <div className="bg-[#111827] p-2 border border-slate-700 shadow-[2px_2px_0px_#000000]">
-                          <span className="text-slate-400 text-[9px] block uppercase font-bold">VIBRATION</span>
-                          <span className={`font-black text-xs ${selectedMachine.vibration_mms > 2.5 ? 'text-[#FFE600]' : 'text-slate-200'}`}>{selectedMachine.vibration_mms} mm/s</span>
-                        </div>
-                        <div className="bg-[#111827] p-2 border border-slate-700 shadow-[2px_2px_0px_#000000]">
-                          <span className="text-slate-400 text-[9px] block uppercase font-bold">CASING PRES</span>
-                          <span className="text-[#00F0FF] font-black text-xs">{selectedMachine.pressure_bar} Bar</span>
-                        </div>
-                        <div className="bg-[#111827] p-2 border border-slate-700 shadow-[2px_2px_0px_#000000]">
-                          <span className="text-slate-400 text-[9px] block uppercase font-bold">CORE TEMP</span>
-                          <span className="text-[#FFE600] font-black text-xs">{selectedMachine.temperature_c} °C</span>
-                        </div>
-                        <div className="bg-[#111827] p-2 border border-slate-700 shadow-[2px_2px_0px_#000000]">
-                          <span className="text-slate-400 text-[9px] block uppercase font-bold">LUBE OIL</span>
-                          <span className="text-indigo-300 font-black text-xs">{selectedMachine.lube_oil_pressure_bar || 3.8} Bar</span>
-                        </div>
-                        <div className="bg-[#111827] p-2 border border-slate-700 shadow-[2px_2px_0px_#000000]">
-                          <span className="text-slate-400 text-[9px] block uppercase font-bold">HEALTH / GAS</span>
-                          <span className="text-[#00E676] font-black text-xs">{selectedMachine.health_index || 92}% <span className="text-slate-400 font-normal text-[9px]">({selectedMachine.gas_detector_ppm || 1.2} ppm)</span></span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Interactive Parameter Control Dashboard */}
-                    <div className="mt-2 p-3.5 bg-white border-2 border-black shadow-[4px_4px_0px_#000000] space-y-3 font-mono">
-                      <div className="flex items-center justify-between pb-1 border-b-2 border-black">
-                        <span className="text-xs font-black text-black uppercase tracking-wider flex items-center space-x-1.5">
-                          <SlidersHorizontal className="w-4 h-4 text-black" />
-                          <span>Parameter Tuning & SCADA Actuator Deck</span>
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase bg-[#F4F0EA] px-2 py-0.5 border border-black">
-                          Clearance: Grade 2+
-                        </span>
-                      </div>
-
-                      {/* Sliders Grid */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {/* RPM Slider */}
-                        <div className="bg-[#F4F0EA] p-2.5 border-2 border-black shadow-[2px_2px_0px_#000000]">
-                          <div className="flex justify-between items-center text-[10px] font-black mb-1">
-                            <span className="text-slate-700 uppercase">Shaft RPM Setpoint</span>
-                            <span className="font-mono font-black text-black bg-[#FFE600] px-1.5 py-0.2 border border-black">{selectedMachine.rpm} RPM</span>
-                          </div>
-                          <input
-                            type="range"
-                            min="0"
-                            max={selectedMachine.id.includes('COMPRESSOR') ? 14000 : 5000}
-                            step="50"
-                            value={selectedMachine.rpm}
-                            onChange={(e) => {
-                              const newRpm = parseInt(e.target.value);
-                              handleMachineControl(selectedMachine.id, 'SET_PARAM', `Set ${selectedMachine.id} RPM to ${newRpm}`, { rpm: newRpm });
-                            }}
-                            className="w-full accent-black cursor-pointer h-2 bg-white border border-black rounded-none appearance-none"
-                          />
-                        </div>
-
-                        {/* Pressure Slider */}
-                        <div className="bg-[#F4F0EA] p-2.5 border-2 border-black shadow-[2px_2px_0px_#000000]">
-                          <div className="flex justify-between items-center text-[10px] font-black mb-1">
-                            <span className="text-slate-700 uppercase">Casing Pressure Setpoint</span>
-                            <span className="font-mono font-black text-black bg-[#00F0FF] px-1.5 py-0.2 border border-black">{selectedMachine.pressure_bar} Bar</span>
-                          </div>
-                          <input
-                            type="range"
-                            min="1"
-                            max={selectedMachine.id.includes('COMPRESSOR') ? 200 : 50}
-                            step="0.5"
-                            value={selectedMachine.pressure_bar}
-                            onChange={(e) => {
-                              const newP = parseFloat(e.target.value);
-                              handleMachineControl(selectedMachine.id, 'SET_PARAM', `Adjust ${selectedMachine.id} pressure to ${newP} Bar`, { pressure_bar: newP });
-                            }}
-                            className="w-full accent-black cursor-pointer h-2 bg-white border border-black rounded-none appearance-none"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Multi-Parameter Actuator Buttons */}
-                      <div className="flex flex-wrap items-center gap-2 pt-2">
-                        {isSelectedRunning ? (
-                          <>
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'BOOST', `Overdrive Boost (+25% RPM) on ${selectedMachine.name}`)}
-                              className="px-3 py-2 bg-[#00F0FF] text-black border-2 border-black font-mono font-black text-xs uppercase shadow-[3px_3px_0px_#000000] hover:shadow-[5px_5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1.5"
-                              title="Increase RPM and flow by 25%"
-                            >
-                              <TrendingUp className="w-3.5 h-3.5 text-black" />
-                              <span>Speed Boost (+25%)</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'THROTTLE', `Throttle 50% on ${selectedMachine.name}`)}
-                              className="px-3 py-2 bg-[#FFE600] text-black border-2 border-black font-mono font-black text-xs uppercase shadow-[3px_3px_0px_#000000] hover:shadow-[5px_5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1.5"
-                              title="Reduce flow and speed by 50%"
-                            >
-                              <TrendingDown className="w-3.5 h-3.5 text-black" />
-                              <span>Throttle (50%)</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'PURGE_VALVE', `Emergency Pressure Relief & Vent for ${selectedMachine.name}`)}
-                              className="px-3 py-2 bg-white text-black border-2 border-black font-mono font-bold text-xs uppercase shadow-[3px_3px_0px_#000000] hover:bg-[#FFE600] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1.5"
-                              title="Vent pressure safely through relief line"
-                            >
-                              <Wind className="w-3.5 h-3.5 text-black" />
-                              <span>Purge Relief</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'LUBE_CIRCULATE', `Auxiliary Lube Circulation Pump for ${selectedMachine.name}`)}
-                              className="px-3 py-2 bg-white text-black border-2 border-black font-mono font-bold text-xs uppercase shadow-[3px_3px_0px_#000000] hover:bg-[#FFE600] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1.5"
-                              title="Boost lubrication oil header pressure and bearing cooling"
-                            >
-                              <Activity className="w-3.5 h-3.5 text-black" />
-                              <span>Lube Boost (+1.2 Bar)</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'COOLING_FLUSH', `Jacket Cooling Flush for ${selectedMachine.name}`)}
-                              className="px-3 py-2 bg-[#00F0FF] text-black border-2 border-black font-mono font-bold text-xs uppercase shadow-[3px_3px_0px_#000000] hover:shadow-[5px_5px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center space-x-1.5"
-                              title="Engage secondary heat exchanger flush to suppress core temperature"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5 text-black" />
-                              <span>Coolant Flush (-14°C)</span>
-                            </button>
-
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'STOP', `Emergency Halt for ${selectedMachine.name}`)}
-                              className="px-4 py-2 bg-[#FF3366] text-white border-2 border-black font-mono font-black text-xs uppercase shadow-[4px_4px_0px_#000000] hover:bg-black active:translate-x-1 active:translate-y-1 transition-all cursor-pointer flex items-center space-x-1.5"
-                              title="Trip machine instantly via policy engine"
-                            >
-                              <Octagon className="w-4 h-4 text-white fill-current" />
-                              <span>Emergency Trip (Stop)</span>
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => handleMachineControl(selectedMachine.id, 'START', `Startup command for ${selectedMachine.name}`)}
-                              className="px-5 py-2.5 bg-[#00E676] text-black border-2 border-black font-mono font-black text-xs uppercase shadow-[4px_4px_0px_#000000] hover:shadow-[6px_6px_0px_#000000] active:translate-x-1 active:translate-y-1 transition-all cursor-pointer flex items-center space-x-2"
-                            >
-                              <Power className="w-4 h-4 text-black" />
-                              <span>Start Machine (Live Sequence)</span>
-                            </button>
-                            <span className="text-[11px] font-mono font-bold text-slate-500 uppercase">Asset halted. Click Start or trigger AI prompt to spin up.</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <ThreeMachineCanvas
+                  machineId={selectedMachine.id}
+                  status={selectedMachine.status}
+                  rpm={selectedMachine.rpm}
+                  plantStatusMap={plantStates}
+                  apiBaseUrl={API}
+                  authHeadersProvider={authHeaders}
+                  onPlantStatesUpdated={(updates) => {
+                    setPlantStates((prev) => ({ ...prev, ...updates }));
+                    setMachineryList((prev) =>
+                      prev.map((m) => {
+                        const u = updates[m.id];
+                        if (!u) return m;
+                        return {
+                          ...m,
+                          status: u.status ?? m.status,
+                          rpm: u.rpm ?? m.rpm,
+                          pressure_bar: u.pressure_bar ?? m.pressure_bar,
+                          temperature_c: u.temperature_c ?? m.temperature_c,
+                        };
+                      })
+                    );
+                    fetchMachinery();
+                  }}
+                  fullHeight={true}
+                  theme="light"
+                  clearanceRole={currentUser.role}
+                  onSelectMachine={(id) => {
+                    if (machineryList.some((m) => m.id === id)) {
+                      setSelectedMachineId(id);
+                    }
+                  }}
+                  onExecuteCommand={(cmd) => {
+                    setMachineVoiceCommand(cmd);
+                  }}
+                  onMachineControlAction={(id, action, promptText) => {
+                    if (machineryList.some((m) => m.id === id)) {
+                      handleMachineControl(id, action, promptText);
+                    } else {
+                      setMachineActionBanner({
+                        type: 'success',
+                        title: `${id} // ${action}`,
+                        description: promptText,
+                      });
+                    }
+                  }}
+                  onOpenDiagnostics={async (id) => {
+                    const targetId = machineryList.some((m) => m.id === id) ? id : selectedMachine.id;
+                    setIsDiagnosticsLoading(true);
+                    setActiveMachineModal('diagnostics');
+                    try {
+                      const r = await fetch(`${API}/api/machinery/diagnostics/${targetId}`);
+                      const d = await r.json();
+                      setMachineDiagnosticsData(d);
+                    } catch (e: any) {
+                      alert(`Diagnostics error: ${e.message}`);
+                    } finally {
+                      setIsDiagnosticsLoading(false);
+                    }
+                  }}
+                  onOpenReplay={async (id) => {
+                    const targetId = machineryList.some((m) => m.id === id) ? id : selectedMachine.id;
+                    setActiveMachineModal('replay');
+                    try {
+                      const r = await fetch(`${API}/api/machinery/trip-replay/${targetId}`);
+                      const d = await r.json();
+                      setMachineReplayData(d);
+                    } catch (e: any) {
+                      alert(`Replay error: ${e.message}`);
+                    }
+                  }}
+                  onOpenWorkOrder={(id) => {
+                    const matched = machineryList.find((m) => m.id === id);
+                    const label = matched ? `${matched.name} (${matched.unit})` : id;
+                    setWorkOrderDescription(`Mechanical vibration inspection and shaft alignment verification for ${label}.`);
+                    setWorkOrderResult(null);
+                    setActiveMachineModal('work_order');
+                  }}
+                />
               </div>
 
               {/* ─── REAL INDUSTRIAL MODALS: DIAGNOSTICS, TRIP REPLAY, CMMS ─── */}
