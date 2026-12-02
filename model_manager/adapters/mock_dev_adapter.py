@@ -1,8 +1,7 @@
 """Mock / Development Adapter for Local Testing & Hardware Profiling.
 
-Provides high-fidelity behavioral simulation of the 500M Organizer and open-weight specialist
-workers (Qwen2.5-3B, StarCoder2-3B, Qwen2.5-VL-3B, Gemma-3-4B) before tomorrow's real weight
-drop-in. Measures realistic latency, VRAM footprint, and structured outputs.
+Provides deterministic corporate behavioral simulation of the 500M Organizer and
+specialist workers when offline weights or heavy endpoints are unavailable.
 """
 
 import time
@@ -22,13 +21,13 @@ class MockDevAdapter(BaseModelAdapter):
         self._total_inferences = 0
 
     def load(self, model_path: Optional[str] = None, gpu_layers: int = -1) -> bool:
-        time.sleep(0.3)  # simulate loading latency
+        time.sleep(0.15)
         self._is_loaded = True
         self._load_timestamp = time.time()
         return True
 
     def unload(self) -> bool:
-        time.sleep(0.15)  # simulate clean VRAM deallocation
+        time.sleep(0.1)
         self._is_loaded = False
         self._load_timestamp = None
         return True
@@ -47,93 +46,77 @@ class MockDevAdapter(BaseModelAdapter):
 
         start_time = time.time()
         self._total_inferences += 1
-        time.sleep(0.2)  # simulate inference latency on RTX 5060
+        time.sleep(0.05)
 
-        # Behavioral response based on worker capability
+        low = prompt.lower()
         if self.worker_type == "organizer":
-            # Return structured planning action JSON
-            if "inspection" in prompt.lower() or "scanned" in prompt.lower():
+            if any(w in low for w in ("email", "mail", "inbox", "draft", "reply")):
                 plan = {
-                    "task_type": "industrial_inspection_audit",
+                    "response": "I will review your corporate mailbox first and prepare compliant actions.",
+                    "task_type": "corporate_email_workflow",
                     "steps": [
-                        {"step": 1, "action": "Extract scanned report findings", "worker": "vision", "tool": "ocr"},
-                        {"step": 2, "action": "Retrieve Refinery SOP for Heat Exchangers", "worker": "document", "tool": "rag_search"},
-                        {"step": 3, "action": "Cross-reference findings against API 510 thresholds", "worker": "general"},
-                        {"step": 4, "action": "Calculate corrosion rate & remaining life", "worker": "coding", "tool": "sandbox_exec"},
-                        {"step": 5, "action": "Generate formal refinery Approval Note (.docx)", "worker": "document", "tool": "doc_generate"},
-                    ]
+                        {"step": 1, "action": "List and inspect unread corporate emails", "worker": "general", "tool": "email_list"},
+                        {"step": 2, "action": "Verify corporate DLP & approval policies", "worker": "document", "tool": "rag_search"},
+                        {"step": 3, "action": "Compose draft reply or follow-up", "worker": "general", "tool": "email_compose_draft"},
+                    ],
                 }
-                content = json.dumps(plan, indent=2)
-                structured = plan
-            elif "efficiency" in prompt.lower() or "spreadsheet" in prompt.lower() or "calculate" in prompt.lower():
+            elif any(w in low for w in ("budget", "variance", "expense", "spreadsheet", "audit", "approval")):
                 plan = {
-                    "task_type": "spreadsheet_efficiency_analysis",
+                    "response": "I will gather corporate financial data, verify policies, and generate an approval brief.",
+                    "task_type": "corporate_finance_audit",
                     "steps": [
-                        {"step": 1, "action": "Read plant sensor log spreadsheet", "worker": "document", "tool": "spreadsheet_read"},
-                        {"step": 2, "action": "Compute equipment thermodynamic efficiency", "worker": "coding", "tool": "sandbox_exec"},
-                        {"step": 3, "action": "Generate executive efficiency report (.xlsx)", "worker": "document", "tool": "doc_generate"},
-                    ]
+                        {"step": 1, "action": "Retrieve corporate expense & variance policy", "worker": "document", "tool": "rag_search"},
+                        {"step": 2, "action": "Calculate Q4 variance in Python sandbox", "worker": "coding", "tool": "sandbox_exec"},
+                        {"step": 3, "action": "Generate formal Executive Approval Note (.docx)", "worker": "document", "tool": "doc_generate"},
+                    ],
                 }
-                content = json.dumps(plan, indent=2)
-                structured = plan
-            elif "p&id" in prompt.lower() or "piping" in prompt.lower():
+            elif any(w in low for w in ("chart", "slide", "visual", "diagram")):
                 plan = {
-                    "task_type": "pid_diagram_verification",
+                    "response": "I will inspect the corporate visual chart before summarizing KPIs.",
+                    "task_type": "corporate_visual_review",
                     "steps": [
-                        {"step": 1, "action": "Inspect P&ID tag topology and valves", "worker": "vision", "tool": "vision_analyze"},
-                        {"step": 2, "action": "Check interlock logic against safety manual", "worker": "document", "tool": "rag_search"},
-                        {"step": 3, "action": "Synthesize compliance verification report", "worker": "general"},
-                    ]
+                        {"step": 1, "action": "Inspect chart metrics and layout", "worker": "vision", "tool": "vision_analyze"},
+                        {"step": 2, "action": "Synthesize executive key findings", "worker": "general"},
+                    ],
                 }
-                content = json.dumps(plan, indent=2)
-                structured = plan
             else:
                 plan = {
-                    "task_type": "standard_industrial_inquiry",
+                    "response": "I will inspect the local corporate knowledge base and answer accurately.",
+                    "task_type": "corporate_knowledge_inquiry",
                     "steps": [
-                        {"step": 1, "action": "Search refinery knowledge base", "worker": "document", "tool": "rag_search"},
-                        {"step": 2, "action": "Synthesize verified engineering response", "worker": "general"},
-                    ]
+                        {"step": 1, "action": "Search sovereign corporate knowledge base", "worker": "document", "tool": "rag_search"},
+                        {"step": 2, "action": "Synthesize verified corporate response", "worker": "general"},
+                    ],
                 }
-                content = json.dumps(plan, indent=2)
-                structured = plan
+            content = json.dumps(plan, indent=2)
+            structured = plan
 
         elif self.worker_type == "vision":
-            content = "Vision analysis extracted: Heat Exchanger E-1102 inspection report indicates Shell Wall Thickness = 8.4mm (Nominal: 12.0mm, Minimum Required: 6.5mm). Observed localized pitting at pass 2 baffle plate."
-            structured = {"equipment_tag": "E-1102", "shell_thickness_mm": 8.4, "nominal_mm": 12.0, "min_required_mm": 6.5, "anomaly": "localized pitting"}
+            content = "Vision analysis inspected the Q4 corporate dashboard: Platform & AI spend shows +7.9% variance ($1.295M actual vs $1.20M budget), offset by Enterprise Sales exceeding revenue targets ($8.45M)."
+            structured = {"dashboard": "Q4 Corporate Review", "variance_pct": 7.9, "revenue_usd": 8450000}
 
         elif self.worker_type == "coding":
-            content = """# Equipment Remaining Life Calculation (API 510 Standard)
-initial_thickness = 12.0  # mm
-current_thickness = 8.4   # mm
-operating_years = 6.0     # years
-corrosion_rate = (initial_thickness - current_thickness) / operating_years  # mm/year
-min_required = 6.5        # mm
-remaining_life_years = (current_thickness - min_required) / corrosion_rate
-
-result = {
-    'corrosion_rate_mm_per_year': round(corrosion_rate, 3),
-    'remaining_life_years': round(remaining_life_years, 2),
-    'status': 'OPERATIONAL_WITH_MONITORING'
-}
-print(result)
-"""
-            structured = {"corrosion_rate_mm_per_year": 0.6, "remaining_life_years": 3.17, "status": "OPERATIONAL_WITH_MONITORING"}
+            content = (
+                "allocated = 1200000.0\n"
+                "actual = 1295000.0\n"
+                "variance_usd = actual - allocated\n"
+                "variance_pct = round((variance_usd / allocated) * 100.0, 2)\n"
+                "print({'variance_usd': variance_usd, 'variance_pct': variance_pct, 'status': 'APPROVAL_REQUIRED'})\n"
+            )
+            structured = {"variance_usd": 95000.0, "variance_pct": 7.92, "status": "APPROVAL_REQUIRED"}
 
         elif self.worker_type == "document":
-            content = "Retrieved MRPL SOP-HEX-042: Section 4.3 mandates ultrasonic re-inspection every 24 months when remaining wall life is between 2.0 and 5.0 years."
-            structured = {"sop_id": "MRPL-SOP-HEX-042", "clause": "4.3", "inspection_interval_months": 24}
+            content = "Retrieved CORP-POL-EXP-01: Department variances above +5.0% and requisitions over $5,000 require formal CFO / Executive Director sign-off."
+            structured = {"policy_code": "CORP-POL-EXP-01", "threshold_pct": 5.0, "threshold_usd": 5000.0}
 
-        else:  # general worker
+        else:
             content = (
-                "Engineering Synthesis: Heat Exchanger E-1102 meets current API 510 minimum structural criteria (8.4mm > 6.5mm threshold). "
-                "Calculated remaining operational life is 3.17 years at current corrosion rate (0.6 mm/yr). "
-                "Per MRPL SOP-HEX-042 Clause 4.3, mandatory ultrasonic inspection must be scheduled within 24 months."
+                "Corporate Executive Synthesis: Q4 Department Variance (+7.9% in Platform & AI) requires formal "
+                "approval per CORP-POL-EXP-01, while Sales revenue ($8.45M) offsets the infrastructure variance cleanly."
             )
-            structured = {"compliant": True, "schedule_inspection_months": 24}
+            structured = {"compliant": True, "requires_cfo_signoff": True}
 
         latency = (time.time() - start_time) * 1000.0
-
         return WorkerInferenceResponse(
             worker_type=self.worker_type,
             status="success",
@@ -147,7 +130,7 @@ print(result)
     def stream_generate(self, prompt: str, system_prompt: Optional[str] = None, **kwargs) -> Generator[str, None, None]:
         response = self.generate(prompt, system_prompt, **kwargs)
         for word in response.content.split():
-            time.sleep(0.02)
+            time.sleep(0.01)
             yield word + " "
 
     def health(self) -> Dict[str, Any]:

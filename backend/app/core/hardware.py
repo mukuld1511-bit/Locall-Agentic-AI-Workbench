@@ -72,74 +72,190 @@ def _classify_hardware_tier(vram_mb: int, has_cuda: bool) -> str:
         return "ENTERPRISE_24GB_PLUS"
 
 
-def detect_local_hardware() -> HardwareProfile:
-    """Automatically detects local workstation hardware without user input."""
-    device_name = "Local Workstation GPU"
-    device_type = "cuda"
-    total_vram = 8192
-    free_vram = 7168
-    used_vram = 1024
-    driver_ver = "N/A"
+def get_live_hardware_telemetry() -> Dict[str, Any]:
+    """Returns sub-second live telemetry for GPU, VRAM, RAM, CPU, thermals, power and active GPU processes."""
+    import time
+    t0 = time.time()
+    
+    device_name = "Host System"
+    device_type = "cpu"
+    driver_version = "N/A"
     compute_cap = "N/A"
-    detection_source = "fallback"
+    vram_total_mb = 0
+    vram_free_mb = 0
+    vram_used_mb = 0
+    gpu_temp_c = None
+    power_draw_w = None
+    gpu_utilization_pct = None
+    active_processes = []
     has_cuda = False
-    telemetry: Dict[str, Any] = {}
 
-    # 1. Primary check: nvidia-smi (most accurate for VRAM total, free, used & driver)
+    # 1. Query nvidia-smi for GPU properties, thermals, power and utilization
     try:
-        smi_output = subprocess.check_output(
+        smi_out = subprocess.check_output(
             [
                 "nvidia-smi",
-                "--query-gpu=name,memory.total,memory.free,memory.used,driver_version,compute_cap,temperature.gpu,power.draw",
+                "--query-gpu=name,driver_version,compute_cap,temperature.gpu,power.draw,utilization.gpu",
                 "--format=csv,noheader,nounits",
             ],
             stderr=subprocess.DEVNULL,
-            timeout=3,
+            timeout=1.5,
         ).decode("utf-8").strip()
 
-        if smi_output:
-            first_line = smi_output.split("\n")[0]
+        if smi_out:
+            first_line = smi_out.split("\n")[0]
             parts = [p.strip() for p in first_line.split(",")]
-            if len(parts) >= 4:
+            if len(parts) >= 1 and parts[0]:
                 device_name = parts[0]
-                total_vram = int(float(parts[1]))
-                free_vram = int(float(parts[2]))
-                used_vram = int(float(parts[3]))
-                if len(parts) >= 5:
-                    driver_ver = parts[4]
-                if len(parts) >= 6:
-                    compute_cap = parts[5]
-                if len(parts) >= 7:
-                    telemetry["gpu_temp_c"] = float(parts[6])
-                if len(parts) >= 8:
-                    telemetry["power_draw_w"] = float(parts[7])
-
                 device_type = "cuda"
                 has_cuda = True
-                detection_source = "nvidia-smi"
+            if len(parts) >= 2 and parts[1] != "[N/A]":
+                driver_version = parts[1]
+            if len(parts) >= 3 and parts[2] != "[N/A]":
+                compute_cap = parts[2]
+            if len(parts) >= 4 and parts[3] != "[N/A]":
+                try:
+                    gpu_temp_c = float(parts[3])
+                except Exception:
+                    pass
+            if len(parts) >= 5 and parts[4] != "[N/A]":
+                try:
+                    power_draw_w = float(parts[4])
+                except Exception:
+                    pass
+            if len(parts) >= 6 and parts[5] != "[N/A]":
+                try:
+                    gpu_utilization_pct = float(parts[5])
+                except Exception:
+                    pass
     except Exception:
         pass
 
-    # 2. Secondary check: PyTorch CUDA or Apple Silicon MPS
-    if not has_cuda:
+    # 2. Get exact physical VRAM using torch.cuda.mem_get_info() or nvidia-smi memory query
+    if has_cuda or device_type == "cuda":
         try:
             import torch
             if torch.cuda.is_available():
-                device_name = torch.cuda.get_device_name(0)
-                device_type = "cuda"
-                has_cuda = True
-                props = torch.cuda.get_device_properties(0)
-                total_vram = int(props.total_memory / (1024 * 1024))
-                allocated = int(torch.cuda.memory_allocated(0) / (1024 * 1024))
-                used_vram = allocated
-                free_vram = max(512, total_vram - allocated)
-                compute_cap = f"{props.major}.{props.minor}"
-                detection_source = "torch.cuda"
-            elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+                free_bytes, total_bytes = torch.cuda.mem_get_info(0)
+                vram_total_mb = int(total_bytes // (1024 * 1024))
+                vram_free_mb = int(free_bytes // (1024 * 1024))
+                vram_used_mb = max(0, vram_total_mb - vram_free_mb)
+        except Exception:
+            pass
+
+    # If torch didn't populate VRAM, attempt nvidia-smi memory query (for standard GPUs)
+    if vram_total_mb == 0:
+        try:
+            smi_mem = subprocess.check_output(
+                [
+                    "nvidia-smi",
+                    "--query-gpu=memory.total,memory.free,memory.used",
+                    "--format=csv,noheader,nounits",
+                ],
+                stderr=subprocess.DEVNULL,
+                timeout=1.5,
+            ).decode("utf-8").strip()
+            if smi_mem:
+                m_parts = [p.strip() for p in smi_mem.split("\n")[0].split(",")]
+                if len(m_parts) >= 3 and m_parts[0] != "[N/A]":
+                    vram_total_mb = int(float(m_parts[0]))
+                    vram_free_mb = int(float(m_parts[1]))
+                    vram_used_mb = int(float(m_parts[2]))
+        except Exception:
+            pass
+
+    # 3. Active GPU compute processes
+    try:
+        apps_out = subprocess.check_output(
+            [
+                "nvidia-smi",
+                "--query-compute-apps=pid,process_name,used_gpu_memory",
+                "--format=csv,noheader,nounits",
+            ],
+            stderr=subprocess.DEVNULL,
+            timeout=1.5,
+        ).decode("utf-8").strip()
+        if apps_out:
+            for line in apps_out.split("\n"):
+                aparts = [p.strip() for p in line.split(",")]
+                if len(aparts) >= 3:
+                    try:
+                        active_processes.append({
+                            "pid": int(aparts[0]),
+                            "name": aparts[1],
+                            "used_memory_mb": int(float(aparts[2]))
+                        })
+                    except Exception:
+                        pass
+    except Exception:
+        pass
+
+    # 4. System RAM and CPU metrics
+    ram_total_mb = 16384
+    ram_used_mb = 4096
+    ram_free_mb = 12288
+    ram_util_pct = 25.0
+    cpu_util_pct = 0.0
+
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        ram_total_mb = int(vm.total // (1024 * 1024))
+        ram_used_mb = int(vm.used // (1024 * 1024))
+        ram_free_mb = int(vm.available // (1024 * 1024))
+        ram_util_pct = round(vm.percent, 1)
+        cpu_util_pct = round(psutil.cpu_percent(interval=None), 1)
+    except Exception:
+        pass
+
+    vram_util_pct = round((vram_used_mb / vram_total_mb * 100), 1) if vram_total_mb > 0 else 0.0
+
+    return {
+        "device_name": device_name,
+        "device_type": device_type,
+        "driver_version": driver_version,
+        "compute_cap": compute_cap,
+        "vram_total_mb": vram_total_mb,
+        "vram_used_mb": vram_used_mb,
+        "vram_free_mb": vram_free_mb,
+        "vram_utilization_pct": vram_util_pct,
+        "gpu_temp_c": gpu_temp_c,
+        "power_draw_w": power_draw_w,
+        "gpu_utilization_pct": gpu_utilization_pct,
+        "ram_total_mb": ram_total_mb,
+        "ram_used_mb": ram_used_mb,
+        "ram_free_mb": ram_free_mb,
+        "ram_utilization_pct": ram_util_pct,
+        "cpu_utilization_pct": cpu_util_pct,
+        "active_processes": active_processes,
+        "timestamp": time.time(),
+        "latency_ms": round((time.time() - t0) * 1000, 1),
+    }
+
+
+def detect_local_hardware() -> HardwareProfile:
+    """Automatically detects local workstation hardware without user input."""
+    # Run live telemetry probe
+    telemetry = get_live_hardware_telemetry()
+    
+    device_name = telemetry.get("device_name") or "Local Workstation GPU"
+    device_type = telemetry.get("device_type") or "cuda"
+    total_vram = telemetry.get("vram_total_mb") or 8192
+    free_vram = telemetry.get("vram_free_mb") or 7168
+    used_vram = telemetry.get("vram_used_mb") or 1024
+    driver_ver = telemetry.get("driver_version") or "N/A"
+    compute_cap = telemetry.get("compute_cap") or "N/A"
+    has_cuda = (device_type == "cuda")
+    detection_source = "nvidia-smi+torch" if has_cuda else "host"
+
+    # Secondary check: Apple Silicon MPS or CPU fallback if no CUDA
+    if not has_cuda:
+        try:
+            import torch
+            if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
                 device_name = f"Apple Silicon Unified Memory ({platform.machine()})"
                 device_type = "mps"
                 has_cuda = False
-                # Apple unified memory shares system RAM
                 total_vram = 16384
                 free_vram = 12288
                 used_vram = 4096
@@ -147,6 +263,10 @@ def detect_local_hardware() -> HardwareProfile:
                 detection_source = "torch.mps"
         except Exception:
             pass
+
+    # Detect System RAM
+    sys_ram_total = telemetry.get("ram_total_mb") or 32768
+    sys_ram_free = telemetry.get("ram_free_mb") or 16384
 
     # Non-GPU fallback: If no CUDA / MPS found, accurately profile as CPU-only host
     if not has_cuda and detection_source != "torch.mps":
@@ -160,9 +280,7 @@ def detect_local_hardware() -> HardwareProfile:
         compute_cap = "Host-x86_64"
         detection_source = "cpu_host"
 
-
-    # 3. Compute usable VRAM budget with strict safety headroom (minimum 1024MB reserve)
-    # On 8GB GPUs, 8151 - 1151 = 7000 MB (6.84 GB hard cap)
+    # Compute usable VRAM budget with strict safety headroom (minimum 1024MB reserve)
     if has_cuda or detection_source == "torch.mps":
         os_reserve = 1151 if total_vram >= 8000 else 1024
         usable_vram = max(1024, total_vram - os_reserve)
@@ -170,42 +288,7 @@ def detect_local_hardware() -> HardwareProfile:
         # CPU Mode: 50% of available system RAM is reserved for worker models
         usable_vram = max(2048, sys_ram_total // 2)
 
-
-    # 4. Detect System RAM: try Windows ctypes GlobalMemoryStatusEx or /proc/meminfo
-    sys_ram_total = 32768
-    sys_ram_free = 16384
-    try:
-        class MEMORYSTATUSEX(ctypes.Structure):
-            _fields_ = [
-                ("dwLength", ctypes.c_ulong),
-                ("dwMemoryLoad", ctypes.c_ulong),
-                ("ullTotalPhys", ctypes.c_ulonglong),
-                ("ullAvailPhys", ctypes.c_ulonglong),
-                ("ullTotalPageFile", ctypes.c_ulonglong),
-                ("ullAvailPageFile", ctypes.c_ulonglong),
-                ("ullTotalVirtual", ctypes.c_ulonglong),
-                ("ullAvailVirtual", ctypes.c_ulonglong),
-                ("sullAvailExtendedVirtual", ctypes.c_ulonglong),
-            ]
-        stat = MEMORYSTATUSEX()
-        stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
-            sys_ram_total = int(stat.ullTotalPhys / (1024 * 1024))
-            sys_ram_free = int(stat.ullAvailPhys / (1024 * 1024))
-    except Exception:
-        try:
-            with open("/proc/meminfo", "r") as f:
-                for line in f:
-                    if "MemTotal" in line:
-                        kb = int(line.split()[1])
-                        sys_ram_total = int(kb / 1024)
-                    elif "MemAvailable" in line:
-                        kb = int(line.split()[1])
-                        sys_ram_free = int(kb / 1024)
-        except Exception:
-            pass
-
-    # 5. Detect CPU cores, threads and processor name
+    # Detect CPU cores, threads and processor name
     cpu_threads = os.cpu_count() or 4
     cpu_cores = max(1, cpu_threads // 2)
     cpu_model = os.environ.get("PROCESSOR_IDENTIFIER") or platform.processor() or "Local Workstation CPU"

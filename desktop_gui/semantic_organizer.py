@@ -683,7 +683,7 @@ class SemanticOrganizer:
         mm = None
 
         try:
-            mm = self._get_manager()
+            mm = self._get_manager() if callable(self._get_manager) else self._get_manager
         except Exception:
             mm = None
 

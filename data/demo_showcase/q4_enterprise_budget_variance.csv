@@ -1,0 +1,7 @@
+department_code,department_name,fiscal_quarter,allocated_budget_usd,actual_spend_usd,variance_usd,variance_pct,revenue_impact_usd,headcount,governance_status
+FIN,Finance & Treasury,2026-Q4,600000,578400,-21600,-3.6,0,28,UNDER_BUDGET
+SEC,Information Security & Compliance,2026-Q4,462500,489200,26700,5.8,0,19,VARIANCE_REVIEW
+LEG,Legal & General Counsel,2026-Q4,325000,312000,-13000,-4.0,0,14,ON_TRACK
+ENG,Corporate Platform & AI,2026-Q4,1200000,1295000,95000,7.9,2100000,62,APPROVAL_REQUIRED
+SLS,Enterprise Sales & Deal Desk,2026-Q4,775000,742000,-33000,-4.3,8450000,44,EXCEEDED_REVENUE
+PPL,People Operations & HR,2026-Q4,287500,279000,-8500,-3.0,0,16,ON_TRACK

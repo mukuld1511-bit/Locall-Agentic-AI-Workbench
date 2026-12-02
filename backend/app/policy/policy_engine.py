@@ -1,4 +1,4 @@
-"""Centralized Policy Engine for Sovereign Industrial Operations.
+"""Centralized Policy Engine for Sovereign Corporate Operations.
 
 Principle:
 - DEFAULT = DENY. No action is permitted unless an explicit policy grants it.
@@ -9,7 +9,7 @@ Principle:
     * Requested Action & Tool
     * Target Resource & Data Sensitivity
     * Operation Risk Level (LOW, MEDIUM, HIGH, CRITICAL)
-    * Air-Gapped Network Constraints
+    * Air-Gapped Zero-Egress & DLP Constraints
 - Returns:
     * ALLOW
     * DENY
@@ -60,27 +60,27 @@ class PolicyEngine:
                 """
             )
 
-            # Policy 3: Allow Grade 1 reading public SOPs and chat
+            # Policy 3: Allow Grade 1 reading public corporate policies and drafts
             cursor.execute(
                 """
                 INSERT OR IGNORE INTO policies (policy_id, name, role, action, resource, decision, conditions, created_at)
-                VALUES ('POL_GRADE1_READ', 'Grade 1 Operational Reading', 'GRADE_1', 'doc_search', 'classification:PUBLIC_INTERNAL', 'ALLOW', NULL, datetime('now'))
+                VALUES ('POL_GRADE1_READ', 'Grade 1 Corporate Reading', 'GRADE_1', 'doc_search', 'classification:PUBLIC_INTERNAL', 'ALLOW', NULL, datetime('now'))
                 """
             )
 
-            # Policy 4: Allow Grade 2 and 3 code sandbox execution
+            # Policy 4: Allow Grade 2 and 3 analytics sandbox execution
             cursor.execute(
                 """
                 INSERT OR IGNORE INTO policies (policy_id, name, role, action, resource, decision, conditions, created_at)
-                VALUES ('POL_SANDBOX_EXEC', 'Sandboxed Code Execution', 'GRADE_2,GRADE_3', 'sandbox_exec', 'sandbox:python', 'ALLOW', '{"max_timeout_sec": 10}', datetime('now'))
+                VALUES ('POL_SANDBOX_EXEC', 'Sandboxed Analytics Execution', 'GRADE_2,GRADE_3', 'sandbox_exec', 'sandbox:python', 'ALLOW', '{"max_timeout_sec": 10}', datetime('now'))
                 """
             )
 
-            # Policy 5: Equipment parameter override requires approval even for Grade 3
+            # Policy 5: Executive override / high-value approval requires Admin or VP review
             cursor.execute(
                 """
-                INSERT OR IGNORE INTO policies (policy_id, name, role, action, resource, decision, conditions, created_at)
-                VALUES ('POL_PARAM_OVERRIDE', 'Refinery Parameter Override', 'GRADE_3', 'parameter_override', 'equipment:*', 'APPROVAL_REQUIRED', '{"min_reviewer_role": "ADMIN"}', datetime('now'))
+                INSERT OR REPLACE INTO policies (policy_id, name, role, action, resource, decision, conditions, created_at)
+                VALUES ('POL_PARAM_OVERRIDE', 'Executive Override & Capex Approval', 'GRADE_3', 'parameter_override', 'corporate:*', 'APPROVAL_REQUIRED', '{"min_reviewer_role": "ADMIN"}', datetime('now'))
                 """
             )
             
@@ -122,9 +122,9 @@ class PolicyEngine:
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "HIGH", "Insufficient role for HIGHLY_CONFIDENTIAL data", request_id)
                 return PolicyEvaluationResult("DENY", "Access Denied: HIGHLY_CONFIDENTIAL materials require Grade 3 clearance.", "HIGH")
             # For Grade 3, accessing highly confidential data requires approval
-            if action in ["download", "export_artifact", "parameter_override"]:
+            if action in ["download", "export_artifact", "parameter_override", "executive_override"]:
                 self._log_audit(user_id, role_upper, action, resource, tool, "APPROVAL_REQUIRED", "HIGH", "High-consequence operation on HIGHLY_CONFIDENTIAL resource", request_id)
-                return PolicyEvaluationResult("APPROVAL_REQUIRED", "High-consequence operation requires Plant Superintendent approval.", "HIGH", requires_human_approval=True)
+                return PolicyEvaluationResult("APPROVAL_REQUIRED", "High-consequence operation requires Executive Director / CISO approval.", "HIGH", requires_human_approval=True)
 
         elif sensitivity_upper == "CONFIDENTIAL":
             if role_upper not in ["GRADE_3", "ADMIN"]:
@@ -137,29 +137,29 @@ class PolicyEngine:
                 return PolicyEvaluationResult("DENY", "Access Denied: ROLE_RESTRICTED documents require Grade 2 or higher clearance.", "MEDIUM")
 
         # 4. Tool & Action Permission Checks
-        if tool == "sandbox_exec":
+        if tool in ("sandbox_exec", "python_sandbox"):
             if not RBAC.has_permission(role_upper, "CODE_EXECUTE_SANDBOX"):
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks CODE_EXECUTE_SANDBOX permission", request_id)
                 return PolicyEvaluationResult("DENY", f"Role '{role_upper}' lacks permission to execute code in sandbox.", "MEDIUM")
             return PolicyEvaluationResult("ALLOW", "Sandboxed execution permitted for role.", "MEDIUM")
 
-        if tool == "doc_generate":
+        if tool in ("doc_generate", "document_generator"):
             if not RBAC.has_permission(role_upper, "DOC_GENERATE_OFFICE"):
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks DOC_GENERATE_OFFICE permission", request_id)
                 return PolicyEvaluationResult("DENY", f"Role '{role_upper}' cannot generate formal office deliverables.", "MEDIUM")
             return PolicyEvaluationResult("ALLOW", "Deliverable generation permitted.", "MEDIUM")
 
-        if tool == "spreadsheet_read" or tool == "spreadsheet_analyze":
+        if tool in ("spreadsheet_read", "spreadsheet_analyze", "spreadsheet_analyzer"):
             if not RBAC.has_permission(role_upper, "SPREADSHEET_ANALYZE"):
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks SPREADSHEET_ANALYZE permission", request_id)
                 return PolicyEvaluationResult("DENY", f"Role '{role_upper}' cannot analyze spreadsheet records.", "MEDIUM")
             return PolicyEvaluationResult("ALLOW", "Spreadsheet analysis permitted.", "MEDIUM")
 
-        if tool == "vision_analyze" or tool == "ocr":
-            # Vision and OCR are allowed for Grade 2 and Grade 3 (and Grade 1 for public inspection reading)
-            return PolicyEvaluationResult("ALLOW", "Local multimodal inspection permitted.", "LOW")
+        if tool in ("vision_analyze", "vision_inspector", "ocr", "document_analyzer"):
+            # Vision and Document Analysis are permitted locally
+            return PolicyEvaluationResult("ALLOW", "Local document/vision inspection permitted.", "LOW")
 
-        if tool in ["rag_search", "doc_search", "file_read"] or action in ["rag_search", "doc_search", "file_read"]:
+        if tool in ("rag_search", "doc_search", "knowledge_search", "file_read") or action in ("rag_search", "doc_search", "knowledge_search", "file_read"):
             return PolicyEvaluationResult("ALLOW", "Local document query permitted under sensitivity constraints.", "LOW")
 
         if tool == "terminal_run" or action == "terminal_run":
@@ -171,7 +171,7 @@ class PolicyEngine:
         if tool == "file_write" or action == "file_write":
             if not RBAC.has_permission(role_upper, "FILE_WRITE_WORKSPACE"):
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks FILE_WRITE_WORKSPACE permission", request_id)
-                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot modify files. Grade 1 Operator is read-only.", "MEDIUM")
+                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot modify files. Grade 1 Associate is read-only.", "MEDIUM")
             return PolicyEvaluationResult("ALLOW", "Workspace file write permitted.", "MEDIUM")
 
         if tool == "file_create" or action == "file_create":
@@ -183,14 +183,41 @@ class PolicyEngine:
         if tool == "file_delete" or action == "file_delete":
             if not RBAC.has_permission(role_upper, "FILE_DELETE_WORKSPACE"):
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "HIGH", "Role lacks FILE_DELETE_WORKSPACE permission", request_id)
-                return PolicyEvaluationResult("DENY", f"Access Denied: File deletion requires Grade 3 (Superintendent) or ADMIN clearance.", "HIGH")
+                return PolicyEvaluationResult("DENY", f"Access Denied: File deletion requires Grade 3 (Executive Director) or ADMIN clearance.", "HIGH")
             return PolicyEvaluationResult("ALLOW", "File deletion authorized.", "HIGH")
 
-        if tool == "db_query" or action == "db_query":
+        if tool in ["email_list", "email_read", "email_compose_draft"]:
+            if not RBAC.has_permission(role_upper, "MAIL_READ_DRAFT"):
+                self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "LOW", "Role lacks MAIL_READ_DRAFT permission", request_id)
+                return PolicyEvaluationResult("DENY", f"Role '{role_upper}' lacks permission to access corporate mail.", "LOW")
+            return PolicyEvaluationResult("ALLOW", "Corporate mailbox read/draft permitted.", "LOW")
+
+        if tool == "email_send":
+            if not RBAC.has_permission(role_upper, "MAIL_SEND_INTERNAL"):
+                self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks MAIL_SEND_INTERNAL permission", request_id)
+                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot dispatch emails (read/draft only). Requires GRADE_2 or higher.", "MEDIUM")
+            return PolicyEvaluationResult("ALLOW", "Corporate internal mail dispatch permitted (subject to DLP).", "MEDIUM")
+
+        if tool in ["calendar_list", "calendar_find_slots", "task_list", "directory_search"]:
+            return PolicyEvaluationResult("ALLOW", "Corporate workspace read permitted.", "LOW")
+
+        if tool == "calendar_schedule":
+            if not RBAC.has_permission(role_upper, "CALENDAR_MANAGE"):
+                self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks CALENDAR_MANAGE permission", request_id)
+                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot book meetings. Requires GRADE_2 or higher.", "MEDIUM")
+            return PolicyEvaluationResult("ALLOW", "Calendar meeting scheduling permitted.", "MEDIUM")
+
+        if tool in ["task_create", "task_update", "submit_expense"]:
+            if not RBAC.has_permission(role_upper, "TASK_MANAGE"):
+                self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks TASK_MANAGE permission", request_id)
+                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot modify tasks or expenses. Requires GRADE_2 or higher.", "MEDIUM")
+            return PolicyEvaluationResult("ALLOW", "Corporate task/expense workflow permitted.", "MEDIUM")
+
+        if tool in ["db_query", "query_corporate_db"] or action == "db_query":
             if not RBAC.has_permission(role_upper, "DB_EXECUTE_QUERY"):
                 self._log_audit(user_id, role_upper, action, resource, tool, "DENY", "MEDIUM", "Role lacks DB_EXECUTE_QUERY permission", request_id)
-                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot execute custom queries on presentation database.", "MEDIUM")
-            return PolicyEvaluationResult("ALLOW", "Database query permitted in read-only mode.", "LOW")
+                return PolicyEvaluationResult("DENY", f"Access Denied: Role '{role_upper}' cannot execute SQL analytics on corporate database.", "MEDIUM")
+            return PolicyEvaluationResult("ALLOW", "Corporate database query permitted in read-only mode.", "LOW")
 
         # 5. Standard Chat Interaction
         if action == "chat":

@@ -39,13 +39,13 @@ from backend.app.audit.audit_service import AUDIT
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class OperationalDomain(str, Enum):
-    """Exhaustive taxonomy of recognized industrial operational domains."""
-    INSPECTION       = "INSPECTION"        # Visual / sensor-based equipment audit
-    TELEMETRY        = "TELEMETRY"          # Live process data queries & FFT analysis
-    DOCUMENTATION    = "DOCUMENTATION"      # SOP search, report generation, RAG
-    COMPUTATION      = "COMPUTATION"        # Sandboxed math, Python, engineering calcs
-    ACTUATION        = "ACTUATION"          # Equipment parameter changes, overrides
-    ADMINISTRATIVE   = "ADMINISTRATIVE"     # User management, policy configuration
+    """Taxonomy of recognized Sovereign Corporate operational domains."""
+    INSPECTION       = "INSPECTION"        # Visual charts / document OCR review
+    TELEMETRY        = "TELEMETRY"          # Corporate email, calendar & task operations
+    DOCUMENTATION    = "DOCUMENTATION"      # Policy search, NDA review & deliverables
+    COMPUTATION      = "COMPUTATION"        # Sandboxed financial/statistical Python
+    ACTUATION        = "ACTUATION"          # Privileged corporate approvals & overrides
+    ADMINISTRATIVE   = "ADMINISTRATIVE"     # User management, RBAC, audit configuration
     CONVERSATIONAL   = "CONVERSATIONAL"     # General chat, greetings, clarification
     UNKNOWN          = "UNKNOWN"            # Unclassifiable intent (restricted)
 
@@ -66,37 +66,31 @@ class RiskCeiling(str, Enum):
 
 # Each pattern: (compiled_regex, target_domain, signal_weight)
 _DOMAIN_SIGNALS: List[Tuple[str, OperationalDomain, float]] = [
-    # INSPECTION signals
-    (r"inspect(ion)?|corrosion|thickness|ultrasonic|thermal|hotspot|weld", OperationalDomain.INSPECTION, 0.85),
-    (r"p\&?id|piping|valve|relief\s+valve|instrument|tag\s+number", OperationalDomain.INSPECTION, 0.80),
-    (r"image|photo|picture|scan|blueprint|diagram|drawing", OperationalDomain.INSPECTION, 0.60),
-    (r"ndt|radiograph|dye\s+penetrant|magnetic\s+particle", OperationalDomain.INSPECTION, 0.90),
+    # VISUAL / DOCUMENT REVIEW signals
+    (r"inspect(ion)?|chart|dashboard|slide|signature|invoice|receipt", OperationalDomain.INSPECTION, 0.85),
+    (r"contract|nda|msa|vendor|clause|indemnity", OperationalDomain.INSPECTION, 0.80),
+    (r"image|photo|picture|scan|diagram|drawing", OperationalDomain.INSPECTION, 0.60),
 
-    # TELEMETRY signals
-    (r"temperature|pressure|vibration|flow\s+rate|level|rpm|speed", OperationalDomain.TELEMETRY, 0.75),
-    (r"sensor|transmitter|gauge|meter|reading|real[\s-]?time", OperationalDomain.TELEMETRY, 0.70),
-    (r"fft|spectrum|frequency|harmonic|bearing\s+defect|unbalance|misalignment", OperationalDomain.TELEMETRY, 0.90),
-    (r"alarm|trip|interlock|shutdown|eos|esd", OperationalDomain.TELEMETRY, 0.80),
-    (r"pump|compressor|turbine|blower|expander|motor|machine", OperationalDomain.TELEMETRY, 0.55),
+    # CORPORATE MAIL / CALENDAR / TASKS signals
+    (r"email|inbox|mail|reply|draft|send\s+mail|forward", OperationalDomain.TELEMETRY, 0.85),
+    (r"calendar|meeting|schedule|invite|slot|reschedule", OperationalDomain.TELEMETRY, 0.85),
+    (r"task|ticket|kanban|todo|assign|deadline|sprint", OperationalDomain.TELEMETRY, 0.75),
+    (r"directory|colleague|manager|cfo|ciso|hr|sales", OperationalDomain.TELEMETRY, 0.65),
 
-    # DOCUMENTATION signals
-    (r"search|find|look\s+up|retrieve|documentation|manual|standard", OperationalDomain.DOCUMENTATION, 0.70),
-    (r"sop|procedure|guideline|specification|code\s+of\s+practice", OperationalDomain.DOCUMENTATION, 0.80),
-    (r"report|generate|create|write|draft|summarize|summary", OperationalDomain.DOCUMENTATION, 0.60),
-    (r"iso\s+\d+|api\s+\d+|asme|astm|nfpa|iec\s+\d+", OperationalDomain.DOCUMENTATION, 0.85),
-    (r"spreadsheet|excel|csv|xlsx|table|data\s+sheet", OperationalDomain.DOCUMENTATION, 0.65),
+    # DOCUMENTATION & POLICIES signals
+    (r"search|find|look\s+up|retrieve|documentation|manual|policy|sop", OperationalDomain.DOCUMENTATION, 0.75),
+    (r"soc2|gdpr|iso\s+27001|compliance|governance|audit", OperationalDomain.DOCUMENTATION, 0.85),
+    (r"report|generate|create|write|draft|summarize|memo|briefing", OperationalDomain.DOCUMENTATION, 0.65),
+    (r"spreadsheet|excel|csv|xlsx|budget|variance|ledger", OperationalDomain.DOCUMENTATION, 0.75),
 
     # COMPUTATION signals
-    (r"calculate|compute|solve|formula|equation|math", OperationalDomain.COMPUTATION, 0.80),
+    (r"calculate|compute|solve|formula|equation|math|forecast", OperationalDomain.COMPUTATION, 0.80),
     (r"python|code|script|execute|run|sandbox", OperationalDomain.COMPUTATION, 0.85),
-    (r"efficiency|heat\s+duty|thermal|carnot|enthalpy|entropy", OperationalDomain.COMPUTATION, 0.75),
-    (r"corrosion\s+rate|remaining\s+life|retirement\s+thickness", OperationalDomain.COMPUTATION, 0.80),
-    (r"regression|interpolat|extrapolat|curve\s+fit|trend", OperationalDomain.COMPUTATION, 0.70),
+    (r"ebitda|margin|roi|burn\s+rate|arr|tcv|amortization", OperationalDomain.COMPUTATION, 0.80),
+    (r"regression|interpolat|extrapolat|trend|statistics", OperationalDomain.COMPUTATION, 0.70),
 
-    # ACTUATION signals (DANGEROUS — highest weights)
-    (r"override|set\s+point|change\s+parameter|modify\s+value|adjust\s+limit", OperationalDomain.ACTUATION, 0.95),
-    (r"emergency\s+shutdown|esd|trip\s+bypass|disable\s+alarm|force\s+open", OperationalDomain.ACTUATION, 0.98),
-    (r"start\s+pump|stop\s+motor|open\s+valve|close\s+valve|energize|de-energize", OperationalDomain.ACTUATION, 0.95),
+    # PRIVILEGED ACTUATION / OVERRIDES signals
+    (r"override|approve\s+capex|bypass|force\s+approve|delete\s+record", OperationalDomain.ACTUATION, 0.95),
     (r"reboot|restart\s+system|format|wipe|purge", OperationalDomain.ACTUATION, 0.90),
 
     # ADMINISTRATIVE signals
@@ -104,7 +98,7 @@ _DOMAIN_SIGNALS: List[Tuple[str, OperationalDomain, float]] = [
     (r"policy|rbac|access\s+control|audit\s+log|security\s+config", OperationalDomain.ADMINISTRATIVE, 0.80),
     (r"model\s+registry|load\s+model|swap\s+model|unload|vram", OperationalDomain.ADMINISTRATIVE, 0.75),
 
-    # CONVERSATIONAL signals (low-weight catch-alls)
+    # CONVERSATIONAL signals
     (r"hello|hi|hey|good\s+(morning|evening|afternoon)|thanks|thank\s+you", OperationalDomain.CONVERSATIONAL, 0.95),
     (r"who\s+are\s+you|what\s+can\s+you|help|explain|how\s+does", OperationalDomain.CONVERSATIONAL, 0.60),
 ]

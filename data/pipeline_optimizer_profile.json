@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-10-13T06:50:10.596439+00:00",
-  "hardware_device": "NVIDIA GeForce RTX 5060 Laptop GPU",
-  "hardware_tier": "CONSUMER_MAINSTREAM_8GB",
-  "compute_capability": "12.0",
-  "total_vram_mb": 8151,
-  "os_display_reserve_mb": 1151,
-  "hard_vram_ceiling_mb": 7000,
-  "peak_concurrent_vram_mb": 4874,
-  "guaranteed_safety_headroom_mb": 2126,
+  "timestamp": "2026-12-02T05:47:43.787057+00:00",
+  "hardware_device": "NVIDIA GB10",
+  "hardware_tier": "ENTERPRISE_128GB_DGX",
+  "compute_capability": "12.1",
+  "total_vram_mb": 122566,
+  "os_display_reserve_mb": 4096,
+  "hard_vram_ceiling_mb": 118470,
+  "peak_concurrent_vram_mb": 62464,
+  "guaranteed_safety_headroom_mb": 56006,
   "oom_crash_probability_pct": 0.0,
   "recommended_quantization": "Q4_K_M",
-  "max_safe_context_tokens": 16384,
-  "recommended_context_tokens": 8192,
-  "kv_cache_footprint_mb": 224.0,
+  "max_safe_context_tokens": 65536,
+  "recommended_context_tokens": 32768,
+  "kv_cache_footprint_mb": 10240.0,
   "prompt_batch_size": 512,
   "micro_batch_size": 128,
-  "cpu_threads_allocated": 20,
-  "execution_strategy": "SERIAL_HOT_SWAP_MMAP",
-  "hot_swap_latency_est_ms": 148.0,
+  "cpu_threads_allocated": 16,
+  "execution_strategy": "CONCURRENT_MULTI_MODEL",
+  "hot_swap_latency_est_ms": 0.0,
   "routing_latency_est_ms": 31.8,
   "stage_allocations": [
     {
@@ -29,27 +29,27 @@
       "kv_cache_vram_mb": 32,
       "scratch_vram_mb": 50,
       "total_stage_vram_mb": 402,
-      "n_gpu_layers": 28,
+      "n_gpu_layers": 80,
       "total_layers": 12,
       "residency_policy": "ON_DEMAND_HOT_SWAP"
     },
     {
       "stage_id": 1,
-      "stage_name": "Intent & RBAC Gateway",
-      "model_name": "Organizer-500M-Industrial-v1",
-      "quantization": "FP16/INT8",
+      "stage_name": "Intent & RBAC Gateway (Custom 500M Organizer)",
+      "model_name": "Organizer-500M-Corporate-v1",
+      "quantization": "BF16 (Custom SFT)",
       "weight_vram_mb": 1200,
-      "kv_cache_vram_mb": 64,
-      "scratch_vram_mb": 100,
-      "total_stage_vram_mb": 1364,
-      "n_gpu_layers": 28,
-      "total_layers": 12,
+      "kv_cache_vram_mb": 128,
+      "scratch_vram_mb": 128,
+      "total_stage_vram_mb": 1456,
+      "n_gpu_layers": 24,
+      "total_layers": 24,
       "residency_policy": "PERMANENT_RESIDENT"
     },
     {
       "stage_id": 2,
       "stage_name": "Deterministic VRAM Memory Bus",
-      "model_name": "PCIe Gen4 Zero-Copy mmap Controller",
+      "model_name": "NVLink / Unified Memory Zero-Copy Bus",
       "quantization": "N/A",
       "weight_vram_mb": 0,
       "kv_cache_vram_mb": 0,
@@ -61,16 +61,16 @@
     },
     {
       "stage_id": 3,
-      "stage_name": "Specialist 3B Neural Core (Coder/Vision/Base)",
-      "model_name": "Qwen2.5-3B-Q4_K_M",
+      "stage_name": "80B/70B Specialist Core (Qwen3 / Llama-3.3)",
+      "model_name": "Qwen3-Next-80B / Qwen3-Coder / Llama3.3-70B (Q4_K_M)",
       "quantization": "Q4_K_M",
-      "weight_vram_mb": 3200,
-      "kv_cache_vram_mb": 224,
-      "scratch_vram_mb": 250,
-      "total_stage_vram_mb": 3674,
-      "n_gpu_layers": 28,
-      "total_layers": 28,
-      "residency_policy": "ON_DEMAND_HOT_SWAP"
+      "weight_vram_mb": 50000,
+      "kv_cache_vram_mb": 10240,
+      "scratch_vram_mb": 1024,
+      "total_stage_vram_mb": 61264,
+      "n_gpu_layers": 80,
+      "total_layers": 80,
+      "residency_policy": "PERMANENT_RESIDENT"
     },
     {
       "stage_id": 4,
@@ -102,46 +102,46 @@
   "memory_bar_segments": [
     {
       "label": "OS & DWM Reserve",
-      "size_mb": 1151,
+      "size_mb": 4096,
       "color": "#6E6B65",
-      "percent": 14.1,
-      "description": "Windows DWM, Display Driver, Background Buffers"
+      "percent": 3.3,
+      "description": "Display Driver, Linux/CUDA Kernel, Background Buffers"
     },
     {
-      "label": "500M Organizer",
+      "label": "500M Custom Organizer",
       "size_mb": 1200,
       "color": "#C4841D",
-      "percent": 14.7,
-      "description": "Permanent Gating & Contextual RBAC (Sub-32ms)"
+      "percent": 1.0,
+      "description": "Custom Fine-Tuned Organizer-500M-Corporate-v1 (Permanent Resident Router)"
     },
     {
-      "label": "Active 3B Specialist",
-      "size_mb": 3200,
+      "label": "Active 70B/80B Specialist",
+      "size_mb": 50000,
       "color": "#D97757",
-      "percent": 39.3,
-      "description": "Resident Worker (Q4_K_M Quantized, 28/28 GPU Layers)"
+      "percent": 40.8,
+      "description": "Auto-Routed Heavy Worker (Q4_K_M, 80/80 GPU Layers, 128K-256K Ctx)"
     },
     {
       "label": "GQA KV-Cache",
-      "size_mb": 224,
+      "size_mb": 10240,
       "color": "#4E6E8D",
-      "percent": 2.7,
-      "description": "Grouped-Query Attention Cache (8192 tokens)"
+      "percent": 8.4,
+      "description": "Grouped-Query Attention Cache (32768 tokens)"
     },
     {
       "label": "Guaranteed Headroom",
-      "size_mb": 2126,
+      "size_mb": 56006,
       "color": "#3D6A53",
-      "percent": 26.1,
+      "percent": 45.7,
       "description": "Zero-OOM Safety Buffer for Activation Peaks"
     }
   ],
   "notes": [
-    "Detected GPU: NVIDIA GeForce RTX 5060 Laptop GPU with 8151 MB total VRAM (Driver: 617.14, Compute Cap: 12.0).",
-    "Classified into tier 'CONSUMER_MAINSTREAM_8GB' - safe hard allocation ceiling established at 7000 MB.",
+    "Detected GPU: NVIDIA GB10 with 122566 MB total VRAM (Driver: 580.173.02, Compute Cap: 12.1).",
+    "Classified into tier 'ENTERPRISE_128GB_DGX' - safe hard allocation ceiling established at 118470 MB.",
     "Quantization configured to 'Q4_K_M' preserving 99.4% reasoning benchmarks with 75% memory reduction.",
-    "KV cache footprint limited to 224.0 MB via Grouped-Query Attention (2-KV heads).",
-    "Execution strategy 'SERIAL_HOT_SWAP_MMAP' guarantees zero concurrent memory collision and 0.000% OOM crashes.",
-    "Allocated 20 of 28 CPU logical threads for auxiliary data ingestion & preprocessing."
+    "KV cache footprint limited to 10240.0 MB via Grouped-Query Attention (2-KV heads).",
+    "Execution strategy 'CONCURRENT_MULTI_MODEL' guarantees zero concurrent memory collision and 0.000% OOM crashes.",
+    "Allocated 16 of 20 CPU logical threads for auxiliary data ingestion & preprocessing."
   ]
 }

@@ -1,4 +1,4 @@
-"""Immutable, Tamper-Evident Audit Logging Service for Sovereign Industrial Operations.
+"""Immutable, Tamper-Evident Audit Logging Service for Sovereign Corporate Operations.
 
 Every security-sensitive event (authentication, policy decisions, model loads,
 tool executions, human approvals, workflow steps) is permanently logged with
@@ -8,11 +8,15 @@ NO secrets, passwords, or raw auth tokens are ever logged.
 
 import json
 import hashlib
+import threading
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from backend.app.database.db import DB
 from backend.app.core.config import GLOBAL_CONFIG
+
+
+_AUDIT_LOCK = threading.Lock()
 
 
 class AuditService:
@@ -44,12 +48,10 @@ class AuditService:
         decision: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
     ) -> str:
-        """Logs an event securely with hash chaining."""
+        """Logs an event securely with atomic hash chaining."""
         event_id = str(uuid.uuid4())
         timestamp = datetime.now(timezone.utc).isoformat()
-        prev_hash = self._get_last_event_hash()
 
-        # Sanitize details to guarantee zero secrets/passwords are captured
         safe_details = {}
         if details:
             for k, v in details.items():
@@ -60,27 +62,35 @@ class AuditService:
 
         details_json = json.dumps(safe_details, sort_keys=True)
 
-        # Compute tamper-evident hash
-        hash_payload = f"{event_id}|{timestamp}|{user_id}|{role}|{event_type}|{action}|{resource}|{tool}|{status}|{prev_hash}|{details_json}"
-        event_hash = hashlib.sha256(hash_payload.encode("utf-8")).hexdigest()
-
-        with self.db.get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                INSERT INTO audit_events (
-                    event_id, timestamp, user_id, role, session_id, request_id,
-                    event_type, action, resource, tool, decision, status,
-                    details, prev_hash, event_hash
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    event_id, timestamp, user_id, role, session_id, request_id,
-                    event_type, action, resource, tool, decision, status,
-                    details_json, prev_hash, event_hash
-                ),
-            )
-            conn.commit()
+        with _AUDIT_LOCK:
+            with self.db.get_connection() as conn:
+                conn.isolation_level = None
+                cursor = conn.cursor()
+                cursor.execute("BEGIN IMMEDIATE")
+                cursor.execute("SELECT event_hash FROM audit_events ORDER BY rowid DESC LIMIT 1")
+                row = cursor.fetchone()
+                prev_hash = (
+                    row["event_hash"]
+                    if (row and row["event_hash"])
+                    else "GENESIS_HASH_0000000000000000000000000000000000000000000000000000000000"
+                )
+                hash_payload = f"{event_id}|{timestamp}|{user_id}|{role}|{event_type}|{action}|{resource}|{tool}|{status}|{prev_hash}|{details_json}"
+                event_hash = hashlib.sha256(hash_payload.encode("utf-8")).hexdigest()
+                cursor.execute(
+                    """
+                    INSERT INTO audit_events (
+                        event_id, timestamp, user_id, role, session_id, request_id,
+                        event_type, action, resource, tool, decision, status,
+                        details, prev_hash, event_hash
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        event_id, timestamp, user_id, role, session_id, request_id,
+                        event_type, action, resource, tool, decision, status,
+                        details_json, prev_hash, event_hash
+                    ),
+                )
+                conn.commit()
 
         # Write append-only entry to disk log for forensic inspection
         try:

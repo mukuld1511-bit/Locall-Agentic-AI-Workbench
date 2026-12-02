@@ -1,0 +1,6 @@
+vendor_code,vendor_name,category,annual_contract_usd,nda_status,soc2_certified,renewal_date,risk_rating,account_owner
+VND-01,FinCore Analytics Ltd,Enterprise SaaS,285000,EXECUTED_V2.4,TRUE,2027-01-15,LOW,Neha Gupta
+VND-02,Vanguard Legal Partners,External Counsel,190000,EXECUTED_V2.3,TRUE,2026-12-31,LOW,Rohan Deshmukh
+VND-03,Sentinel Cyber Assurance,SOC2 Auditors,145000,EXECUTED_V2.4,TRUE,2027-03-01,LOW,Vikram Nair
+VND-04,Apex DataCenter Hosting,On-Prem Colocation,540000,PENDING_RENEWAL,TRUE,2026-12-20,MEDIUM,Siddharth Joshi
+VND-05,Swift Logistics & Facilities,Office Operations,98000,EXPIRED,FALSE,2026-12-10,HIGH,Priya Kapoor

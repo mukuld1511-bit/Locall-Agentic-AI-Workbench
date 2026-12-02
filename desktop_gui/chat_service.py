@@ -44,73 +44,15 @@ def generate_chat_title(text: str) -> str:
 
     # Strong domain phrases.
     mappings = (
-        (
-            (
-                "three js",
-                "three.js",
-                "threejs",
-            ),
-            "Three.js",
-        ),
-        (
-            (
-                "python",
-                "py file",
-            ),
-            "Python",
-        ),
-        (
-            (
-                "linear regression",
-            ),
-            "Linear Regression",
-        ),
-        (
-            (
-                "corrosion",
-                "remaining life",
-            ),
-            "Remaining Life / Corrosion",
-        ),
-        (
-            (
-                "inspection report",
-                "inspection",
-            ),
-            "Inspection Analysis",
-        ),
-        (
-            (
-                "sensor",
-                "thermodynamic",
-                "efficiency",
-            ),
-            "Sensor & Efficiency Analysis",
-        ),
-        (
-            (
-                "html",
-                "webpage",
-                "web page",
-            ),
-            "HTML Webpage",
-        ),
-        (
-            (
-                "database",
-                "sqlite",
-                "sql",
-                "db ",
-            ),
-            "Database",
-        ),
-        (
-            (
-                "p&id",
-                "pid",
-            ),
-            "P&ID Analysis",
-        ),
+        (("three js", "three.js", "threejs"), "Three.js"),
+        (("python", "py file"), "Python"),
+        (("email", "inbox", "draft", "reply", "mail"), "Corporate Mail"),
+        (("calendar", "meeting", "schedule", "slot", "invite"), "Meeting Schedule"),
+        (("task", "ticket", "expense", "reimbursement"), "Operations & Tasks"),
+        (("budget", "variance", "revenue", "ebitda", "finance"), "Budget & Financial Review"),
+        (("nda", "contract", "vendor", "soc2", "compliance"), "Compliance & Contracts"),
+        (("html", "webpage", "web page"), "HTML Webpage"),
+        (("database", "sqlite", "sql", "db "), "Corporate DB Query"),
     )
 
     for keywords, title in mappings:

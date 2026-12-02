@@ -12,14 +12,14 @@ class TestAuthSubsystem(unittest.TestCase):
         DB.init_schema()
 
     def test_password_hashing_and_verification(self):
-        password = "ConfidentialPlantPassword@2026"
+        password = "ConfidentialCorpPassword@2026"
         pwd_hash, salt = AUTH.hash_password(password)
         self.assertNotEqual(password, pwd_hash)
         self.assertTrue(AUTH.verify_password(password, pwd_hash, salt))
         self.assertFalse(AUTH.verify_password("WrongPassword123", pwd_hash, salt))
 
     def test_successful_login_and_session(self):
-        res = AUTH.login("operator_101", "Operator@123!")
+        res = AUTH.login("analyst_101", "demo123")
         self.assertTrue(res["success"])
         self.assertIn("session_id", res)
         self.assertEqual(res["user"]["role"], "GRADE_1")
@@ -27,7 +27,7 @@ class TestAuthSubsystem(unittest.TestCase):
         # Validate session
         session_data = AUTH.validate_session(res["session_id"])
         self.assertIsNotNone(session_data)
-        self.assertEqual(session_data["username"], "operator_101")
+        self.assertEqual(session_data["username"], "analyst_101")
 
         # Logout
         self.assertTrue(AUTH.logout(res["session_id"]))

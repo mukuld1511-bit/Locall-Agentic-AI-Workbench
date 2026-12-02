@@ -252,6 +252,7 @@ class ModelManager:
         }
         # Pre-warm organizer by default (essential lightweight controller)
         self.load_worker("organizer")
+        self.sync_live_workers()
 
     def _set_model_state(self, worker_type: str, state: str) -> None:
         """Sets model state in state machine (UNLOADED -> LOADING -> READY -> RUNNING -> IDLE -> UNLOADING -> UNLOADED)."""
@@ -266,9 +267,37 @@ class ModelManager:
             key = worker.worker_type if worker else worker_type.lower()
             return self.model_states.get(key, "UNLOADED")
 
+    def sync_live_workers(self) -> None:
+        """Synchronize active_workers and model_states with adapter & live Ollama /api/ps residency."""
+        with self.lock:
+            for w in self.registry._models.values():
+                loaded = bool(w.adapter and w.adapter.is_loaded())
+                if loaded:
+                    self.active_workers[w.worker_type] = w
+                    if self.model_states.get(w.worker_type) in (None, "UNLOADED", "UNLOADING"):
+                        self.model_states[w.worker_type] = "READY"
+                else:
+                    self.active_workers.pop(w.worker_type, None)
+                    if self.model_states.get(w.worker_type) != "LOADING":
+                        self.model_states[w.worker_type] = "UNLOADED"
+
     def get_current_vram_used(self) -> int:
         with self.lock:
-            return sum(w.vram_required_mb for w in self.active_workers.values())
+            total_mb = 0
+            seen_ollama_models = set()
+            for w in self.active_workers.values():
+                adapter = w.adapter
+                if adapter and hasattr(adapter, "get_resident_ollama_entry"):
+                    entry = adapter.get_resident_ollama_entry()
+                    if entry:
+                        tag = str(entry.get("name") or entry.get("model") or w.worker_type)
+                        if tag in seen_ollama_models:
+                            continue
+                        seen_ollama_models.add(tag)
+                    total_mb += adapter.get_live_vram_mb()
+                else:
+                    total_mb += w.vram_required_mb
+            return total_mb
 
     def is_loaded(self, worker_type: str) -> bool:
         with self.lock:
@@ -277,7 +306,7 @@ class ModelManager:
                 return False
             return worker.adapter.is_loaded()
 
-    def load_worker(self, worker_type: str) -> bool:
+    def load_worker(self, worker_type: str, warmup: bool = False) -> bool:
         """Loads worker into memory, swapping out idle workers if VRAM budget exceeded."""
         with self.lock:
             worker = self.registry.get_worker(worker_type)
@@ -287,6 +316,19 @@ class ModelManager:
             canonical_type = worker.worker_type
 
             if worker.adapter.is_loaded():
+                if canonical_type not in self.active_workers:
+                    current_vram = self.get_current_vram_used()
+                    live_vram = (
+                        worker.adapter.get_live_vram_mb()
+                        if hasattr(worker.adapter, "get_live_vram_mb")
+                        else 0
+                    )
+                    required_vram = live_vram if live_vram > 0 else worker.vram_required_mb
+                    if (current_vram + required_vram) > self.vram_budget_mb:
+                        evicted = self._evict_workers_for_budget(required_vram)
+                        if not evicted and (self.get_current_vram_used() + required_vram) > self.vram_budget_mb:
+                            self._set_model_state(canonical_type, "UNLOADED")
+                            return False
                 self.active_workers[canonical_type] = worker
                 self.metrics["reuses_count"] += 1
                 self._set_model_state(canonical_type, "READY")
@@ -309,7 +351,10 @@ class ModelManager:
 
             # Perform load
             start_load = time.time()
-            success = worker.adapter.load(worker.file_path)
+            if hasattr(worker.adapter, "get_resident_ollama_entry"):
+                success = worker.adapter.load(worker.file_path, warmup=warmup)
+            else:
+                success = worker.adapter.load(worker.file_path)
             load_latency = (time.time() - start_load) * 1000.0
 
             if success:
@@ -334,7 +379,7 @@ class ModelManager:
                 self._set_model_state(canonical_type, "UNLOADED")
                 return False
 
-    def unload_worker(self, worker_type: str) -> bool:
+    def unload_worker(self, worker_type: str, evict_ollama: bool = False) -> bool:
         """Unloads worker from memory."""
         with self.lock:
             worker = self.registry.get_worker(worker_type)
@@ -349,7 +394,10 @@ class ModelManager:
             self._set_model_state(canonical_type, "UNLOADING")
 
             start_unload = time.time()
-            worker.adapter.unload()
+            if hasattr(worker.adapter, "get_resident_ollama_entry"):
+                worker.adapter.unload(evict_ollama=evict_ollama)
+            else:
+                worker.adapter.unload()
             unload_latency = (time.time() - start_unload) * 1000.0
 
             if canonical_type in self.active_workers:

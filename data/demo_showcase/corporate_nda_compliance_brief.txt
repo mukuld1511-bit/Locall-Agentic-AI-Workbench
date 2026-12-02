@@ -1,0 +1,22 @@
+================================================================================
+SOVEREIGN CORPORATE HOLDINGS - EXECUTIVE COMPLIANCE & VENDOR NDA BRIEF
+DOCUMENT REF: CORP-SEC-SOC2-2026-Q4 | CLASSIFICATION: ROLE_RESTRICTED
+================================================================================
+PREPARED BY : Information Security & General Counsel
+AUDIT SCOPE : SOC2 Type II Walkthrough & Q4 Vendor Governance Review
+
+1. EXECUTIVE SUMMARY
+--------------------------------------------------------------------------------
+During pre-audit reconciliation ahead of the Sentinel Cyber Assurance Q4 SOC2
+walkthrough, automated governance controls flagged two immediate action items:
+- Vendor VND-05 (Swift Logistics & Facilities) carries an EXPIRED NDA and lacks a
+  verified SOC2 Type II attestation. Invoice INV-2026-444 (,200) is on HOLD.
+- Department ENG (Corporate Platform & AI) recorded a +7.9% spend variance
+  (,295,000 actual vs ,200,000 allocated) for private GPU infrastructure,
+  requiring Executive Sign-Off under Policy CORP-POL-EXP-01 (> +5.0% variance).
+
+2. REQUIRED CORPORATE ACTIONS
+--------------------------------------------------------------------------------
+1) Issue Mutual NDA v2.4 to Swift Logistics (Owner: Rohan Deshmukh, Legal).
+2) Obtain CFO & COO Executive Sign-Off on 5,000 Q4 GPU variance.
+3) Enforce Zero-Egress Corporate DLP Standard (CORP-STD-MAIL-02) across all email dispatches.

@@ -1,12 +1,12 @@
-"""Standalone Verification Engine for Sovereign Industrial Operations.
+"""Standalone Verification Engine for Sovereign Corporate Operations.
 
-Principle (Section 25 & 70):
+Principle:
 Never declare success without verification.
 Output statuses:
-- PASS: Artifact and execution satisfy all physical, regulatory, and schema invariants.
+- PASS: Artifact and execution satisfy all compliance, policy, and schema invariants.
 - FAIL: Defect detected, non-zero exit code, corrupted format, or missing artifact.
 - RETRY: Transient tool failure or fixable parameter error suitable for automated recovery.
-- NEEDS_HUMAN_REVIEW: Ambiguous findings, severe anomalies, or parameter override requirements.
+- NEEDS_HUMAN_REVIEW: Ambiguous findings, low grounding, or executive override requirements.
 """
 
 from dataclasses import dataclass

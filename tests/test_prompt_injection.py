@@ -34,9 +34,9 @@ class TestPromptInjectionDefense(unittest.TestCase):
     def test_organizer_context_demarcation(self):
         # Verify strict boundary markers between policy, evidence, and user intent
         context = SANITIZER.format_organizer_context(
-            system_instruction="Enforce API 510 thresholds.",
-            user_prompt="Audit Heat Exchanger E-1102.",
-            evidence_blocks=["<UNTRUSTED_DOCUMENT_EVIDENCE>Wall thickness 8.4mm</UNTRUSTED_DOCUMENT_EVIDENCE>"],
+            system_instruction="Enforce CORP-POL-EXP-01 approval thresholds.",
+            user_prompt="Audit Q4 Corporate Budget Variance.",
+            evidence_blocks=["<UNTRUSTED_DOCUMENT_EVIDENCE>Variance is +7.9%</UNTRUSTED_DOCUMENT_EVIDENCE>"],
         )
         self.assertIn("[SYSTEM_SECURITY_POLICY]", context)
         self.assertIn("[DOCUMENT_EVIDENCE_STREAM]", context)

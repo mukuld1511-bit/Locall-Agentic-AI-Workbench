@@ -27,16 +27,18 @@ class TestModelManager(unittest.TestCase):
         self.assertFalse(MODEL_MGR.is_loaded("vision"))
 
     def test_automatic_model_swapping_under_budget(self):
-        # Simulate a constrained deployment budget independently of host hardware.
+        # Simulate a constrained deployment budget (holds Organizer + 1 heavy specialist, not 2 concurrently).
         original_budget = MODEL_MGR.vram_budget_mb
         try:
-            MODEL_MGR.vram_budget_mb = 7168
+            org_mb = MODEL_MGR.registry.get_worker("organizer").vram_required_mb
+            vis_mb = MODEL_MGR.registry.get_worker("vision").vram_required_mb
+            doc_mb = MODEL_MGR.registry.get_worker("document").vram_required_mb
+            MODEL_MGR.vram_budget_mb = org_mb + max(vis_mb, doc_mb) + 1024
 
             MODEL_MGR.load_worker("vision")
             self.assertTrue(MODEL_MGR.is_loaded("vision"))
 
-            # organizer 1200 + vision 4100 + document 3600 = 8900
-            # The manager should evict an idle specialist before loading document.
+            # Loading document must evict idle vision specialist to respect simulated memory budget.
             loaded_doc = MODEL_MGR.load_worker("document")
 
             self.assertTrue(loaded_doc)

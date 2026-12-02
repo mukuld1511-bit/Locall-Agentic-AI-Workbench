@@ -1,10 +1,9 @@
-"""Sandboxed Code Execution Engine for Sovereign Industrial Operations.
+"""Sandboxed Code Execution Engine for Sovereign Corporate Operations.
 
-Executes generated analytical Python calculations (API 510 remaining life,
-thermodynamic efficiency, pressure drop, etc.) in a restricted environment:
+Executes generated analytical Python calculations (financial forecasting, ROI/margin models,
+statistical data analysis, amortization, cohorts) inside an isolated environment:
 - ZERO network connectivity (socket imports & network syscalls blocked)
 - Hard execution timeouts (default 10s)
-- CPU & memory caps
 - Ephemeral workspace isolation with automatic cleanup
 - Captures stdout, stderr, exit code, and execution latency
 """
@@ -16,11 +15,10 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
-from backend.app.core.config import GLOBAL_CONFIG
 
 
 SECURITY_HEADER = """
-# Sandboxed Industrial Execution Isolation
+# Sandboxed Sovereign Execution Isolation
 import sys
 # Block socket / network modules
 class BlockedNetworkModule:
@@ -42,14 +40,11 @@ class SandboxRunner:
         timeout = custom_timeout or self.timeout_seconds
         start_time = time.time()
 
-        with tempfile.TemporaryDirectory(prefix="sih_sandbox_") as tmp_dir:
+        with tempfile.TemporaryDirectory(prefix="corp_sandbox_") as tmp_dir:
             script_path = Path(tmp_dir) / "isolated_task.py"
-            
-            # Combine security header with user script
             full_code = SECURITY_HEADER + "\n" + code
             script_path.write_text(full_code, encoding="utf-8")
 
-            # Sandbox environment
             env = os.environ.copy()
             env["PYTHONPATH"] = ""
             env["AIR_GAPPED_SANDBOX"] = "1"
@@ -64,7 +59,6 @@ class SandboxRunner:
                     env=env,
                 )
                 duration_ms = (time.time() - start_time) * 1000.0
-
                 return {
                     "success": proc.returncode == 0,
                     "exit_code": proc.returncode,

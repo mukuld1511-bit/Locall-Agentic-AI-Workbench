@@ -133,7 +133,8 @@ echo -e "${C_GREEN}✓ Production frontend build verified in dist/.${C_RESET}"
 # ─────────────────────────────────────────────────────────────────────────────
 # 3. PORT HYGIENE & CLEANUP
 # ─────────────────────────────────────────────────────────────────────────────
-echo -e "${C_CYAN}[4/6] Clearing port allocations (8088, 3000)...${C_RESET}"
+FRONTEND_PORT="${FRONTEND_PORT:-3088}"
+echo -e "${C_CYAN}[4/6] Clearing port allocations (8088, ${FRONTEND_PORT})...${C_RESET}"
 kill_port() {
     local port=$1
     if command -v lsof &>/dev/null; then
@@ -147,7 +148,7 @@ kill_port() {
     fi
 }
 kill_port 8088
-kill_port 3000
+kill_port "${FRONTEND_PORT}"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. LAUNCH SERVICES (BACKEND & FRONTEND)
@@ -178,8 +179,8 @@ for i in {1..20}; do
 done
 
 # Launch Vite Preview Frontend
-echo -e "${C_CYAN}[*] Starting SCADA Deck Web Server on port 3000...${C_RESET}"
-npx vite preview --host 0.0.0.0 --port 3000 > logs/frontend_dgx.log 2>&1 &
+echo -e "${C_CYAN}[*] Starting SCADA Deck Web Server on port ${FRONTEND_PORT}...${C_RESET}"
+npx vite preview --host 0.0.0.0 --port "${FRONTEND_PORT}" > logs/frontend_dgx.log 2>&1 &
 FRONTEND_PID=$!
 
 # Wait for frontend readiness
@@ -190,7 +191,7 @@ HOST_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")
 echo -e "\n${C_BOLD}${C_GREEN}═══════════════════════════════════════════════════════════════════${C_RESET}"
 echo -e "${C_BOLD}${C_GREEN}  🚀 SOVEREIGN WORKBENCH IS READY ON DGX!${C_RESET}"
 echo -e "${C_BOLD}${C_GREEN}═══════════════════════════════════════════════════════════════════${C_RESET}"
-echo -e "  🌐 Web Dashboard:    ${C_CYAN}http://${HOST_IP}:3000${C_RESET}  (Local: http://localhost:3000)"
+echo -e "  🌐 Web Dashboard:    ${C_CYAN}http://${HOST_IP}:${FRONTEND_PORT}${C_RESET}  (Local: http://localhost:${FRONTEND_PORT})"
 echo -e "  ⚡ Backend API:      ${C_CYAN}http://${HOST_IP}:8088${C_RESET}  (Docs: http://${HOST_IP}:8088/docs)"
 echo -e "  📊 Apache Spark UI:  ${C_CYAN}http://${HOST_IP}:4040${C_RESET}  (Active during jobs)"
 echo -e "  📁 Logs Directory:   ${C_CYAN}logs/backend_dgx.log, logs/frontend_dgx.log${C_RESET}"

@@ -1,44 +1,36 @@
-"""Local OCR Engine for Scanned Industrial Reports & Equipment Data Sheets.
+"""Local OCR & Text Extraction Wrapper backed by LocalDocumentAnalyzer.
 
-Parses scanned equipment inspection sheets, ultrasonic thickness gauge reports,
-and refinery maintenance logs using local parsing and structured field extraction.
-Zero cloud API dependencies.
+Delegates local .pdf, .docx, .pptx, .xlsx, .csv, .txt, and .md parsing to
+tools.documents.doc_analyzer.DOCUMENT_ANALYZER without duplicating extraction logic.
 """
 
+from pathlib import Path
 from typing import Any, Dict
+
+from tools.documents.doc_analyzer import DOCUMENT_ANALYZER
 
 
 class LocalOCREngine:
-    def process_document(self, file_path: str) -> Dict[str, Any]:
-        """Processes scanned document and extracts structured engineering fields."""
-        # Realistic local OCR parser for refinery inspection sheets
+    def process_document(self, file_path: str, query: str = "") -> Dict[str, Any]:
+        """Extract text and structured fields from a local file via DOCUMENT_ANALYZER."""
+        res = DOCUMENT_ANALYZER.analyze(file_path=file_path, query=query)
+        if not res.get("success"):
+            return res
+        meta = res.get("metadata", {})
+        stats = res.get("statistics", {})
         return {
             "success": True,
-            "file_path": file_path,
-            "extracted_text": (
-                "MANGALORE REFINERY AND PETROCHEMICALS LIMITED (MRPL)\n"
-                "INSPECTION & MAINTENANCE REPORT - PHASE II EXPANSION\n"
-                "Equipment Tag: E-1102 (Crude Preheat Heat Exchanger)\n"
-                "Location: CDU/VDU Block 3\n"
-                "Inspection Standard: API 510 10th Edition\n"
-                "Design Pressure: 25.4 bar(g) | Design Temp: 280 deg C\n"
-                "Nominal Shell Thickness: 12.0 mm\n"
-                "Minimum Required Thickness (T_min): 6.5 mm\n"
-                "Current Measured Ultrasonic Thickness: 8.4 mm\n"
-                "Years in Active Service: 6.0 years\n"
-                "Observations: Moderate localized baffle erosion observed. Shell weld seams sound."
-            ),
+            "file_path": str(file_path),
+            "extracted_text": res.get("extracted_text", ""),
             "structured_fields": {
-                "organization": "MRPL",
-                "equipment_tag": "E-1102",
-                "equipment_type": "Shell & Tube Heat Exchanger",
-                "unit": "CDU/VDU Block 3",
-                "standard": "API 510",
-                "nominal_thickness_mm": 12.0,
-                "min_required_thickness_mm": 6.5,
-                "measured_thickness_mm": 8.4,
-                "service_years": 6.0,
-                "status": "OPERATIONAL",
+                "source_file": meta.get("file_name") or Path(str(file_path)).name,
+                "format": meta.get("format"),
+                "word_count": stats.get("word_count"),
+                "char_count": stats.get("char_count"),
+                "line_count": stats.get("line_count"),
+                "headings": res.get("headings", []),
+                "entities": res.get("entities", {}),
+                "status": res.get("status", "ANALYZED_LOCAL"),
             },
         }
 

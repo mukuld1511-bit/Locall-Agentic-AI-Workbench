@@ -7,6 +7,7 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('no-sandbox');
   app.commandLine.appendSwitch('disable-gpu-sandbox');
   app.commandLine.appendSwitch('disable-dev-shm-usage');
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
 }
 
 let mainWindow;
@@ -27,7 +28,21 @@ function createWindow() {
     backgroundColor: '#fdfdfd',
   });
 
-  mainWindow.loadURL('http://localhost:3000');
+  const frontendPort = process.env.FRONTEND_PORT || process.env.VITE_PORT || process.env.PORT || '3088';
+  const targetUrl = `http://localhost:${frontendPort}`;
+
+  const loadWithRetry = (retries = 25, delay = 600) => {
+    mainWindow.loadURL(targetUrl).catch((err) => {
+      if (retries > 0) {
+        console.log(`[Electron] Awaiting frontend at ${targetUrl} (${retries} retries left)...`);
+        setTimeout(() => loadWithRetry(retries - 1, delay), delay);
+      } else {
+        console.error(`[Electron] Failed to load ${targetUrl}:`, err);
+      }
+    });
+  };
+
+  loadWithRetry();
 
   // Open DevTools in development to inspect any client-side issues
   // mainWindow.webContents.openDevTools({ mode: 'detach' });

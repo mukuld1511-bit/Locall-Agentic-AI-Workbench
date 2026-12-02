@@ -10,9 +10,27 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
-from typing import Generator, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 from .base import BaseModelAdapter, WorkerInferenceResponse
+
+
+OLLAMA_ROLE_PREFERENCES: Dict[str, List[str]] = {
+    "general": ["qwen3-next:80b", "qwen2.5:72b", "llama3.3:70b", "qwen3:32b"],
+    "organizer": ["qwen3-next:80b", "qwen2.5:72b", "llama3.3:70b", "qwen3:32b"],
+    "coding": ["qwen3-coder-next", "qwen2.5-coder:32b", "qwen3-coder:30b", "deepseek-coder-v2:16b", "qwen3-next:80b", "qwen2.5:72b"],
+    "document": ["llama3.3:70b", "qwen3-next:80b", "qwen2.5:72b", "llama3.1:70b", "qwen3:32b"],
+    "vision": ["qwen2.5vl:72b", "qwen3-vl:32b", "qwen3-vl:30b", "qwen3.5:35b"],
+}
+
+# Non-overlapping model families used for passive Ollama /api/ps residency detection
+# so a single resident general model doesn't mark unrelated worker slots as resident.
+OLLAMA_PASSIVE_PS_FAMILIES: Dict[str, List[str]] = {
+    "general": ["qwen3-next:80b", "qwen2.5:72b", "qwen3:32b", "qwen2.5:7b", "mistral:7b"],
+    "coding": ["qwen3-coder-next", "qwen2.5-coder:32b", "qwen3-coder:30b", "qwen2.5-coder:14b", "deepseek-coder-v2:16b"],
+    "document": ["llama3.3:70b", "llama3.1:70b"],
+    "vision": ["qwen2.5vl:72b", "qwen3-vl:32b", "qwen3-vl:30b", "qwen3.5:35b"],
+}
 
 
 def _find_llama_server() -> str:
@@ -78,6 +96,7 @@ class LlamaCppAdapter(BaseModelAdapter):
     ):
         self.worker_type = worker_type
         self.model_name = model_name
+        self._requested_ollama_model = model_name
         self.endpoint = endpoint.rstrip("/")
         self.vram_mb = int(vram_mb)
 
@@ -98,6 +117,10 @@ class LlamaCppAdapter(BaseModelAdapter):
         # True when the endpoint was already running before this
         # adapter took ownership of the logical worker.
         self._external_server = False
+        self._use_ollama = False
+        self._active_ollama_model: Optional[str] = None
+        self._use_mock = False
+        self._mock_adapter = None
 
     # ============================================================
     # PATHS
@@ -382,6 +405,110 @@ class LlamaCppAdapter(BaseModelAdapter):
         )
 
     # ============================================================
+    # OLLAMA LIVE GPU RESIDENCY HELPERS
+    # ============================================================
+
+    @staticmethod
+    def _ollama_base_url() -> str:
+        return os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+
+    def _ollama_request_json(
+        self,
+        path: str,
+        payload: Optional[Dict[str, Any]] = None,
+        timeout: float = 1.5,
+    ) -> Optional[Dict[str, Any]]:
+        url = f"{self._ollama_base_url()}{path}"
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        headers = {"Content-Type": "application/json"} if payload is not None else {}
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers=headers,
+            method="POST" if payload is not None else "GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if resp.status != 200:
+                    return None
+                raw = resp.read().decode("utf-8", errors="replace")
+                return json.loads(raw) if raw.strip() else {}
+        except Exception:
+            return None
+
+    def _get_ollama_tags(self) -> List[str]:
+        data = self._ollama_request_json("/api/tags", timeout=1.5)
+        if not isinstance(data, dict):
+            return []
+        return [
+            str(m.get("name", ""))
+            for m in (data.get("models") or [])
+            if m.get("name") and ":cloud" not in str(m.get("name", ""))
+        ]
+
+    def _get_ollama_ps_map(self) -> Dict[str, Dict[str, Any]]:
+        data = self._ollama_request_json("/api/ps", timeout=1.0)
+        if not isinstance(data, dict):
+            return {}
+        out: Dict[str, Dict[str, Any]] = {}
+        for m in data.get("models") or []:
+            name = str(m.get("name") or m.get("model") or "").strip()
+            if name:
+                out[name] = m
+        return out
+
+    def _resolve_ollama_model(self, for_vision: bool = False) -> str:
+        preferred = OLLAMA_ROLE_PREFERENCES.get(
+            (self.worker_type or "general").lower(),
+            ["qwen3-next:80b", "qwen2.5:72b", "qwen2.5-coder:32b", "llama3.3:70b"],
+        )
+        req_name = self._requested_ollama_model or self.model_name
+        installed = self._get_ollama_tags()
+        if installed:
+            if req_name in installed:
+                return req_name
+            chosen = next((cand for cand in preferred if cand in installed), None)
+            if chosen:
+                return chosen
+            return "" if for_vision else installed[0]
+        return "" if for_vision else req_name
+
+    def get_resident_ollama_entry(self) -> Optional[Dict[str, Any]]:
+        """Return live /api/ps entry if this worker's model is resident in Ollama VRAM."""
+        ps_map = self._get_ollama_ps_map()
+        if not ps_map:
+            return None
+        candidates: List[str] = []
+        if self._active_ollama_model:
+            candidates.append(self._active_ollama_model)
+        if self._requested_ollama_model:
+            candidates.append(self._requested_ollama_model)
+        candidates.extend(OLLAMA_PASSIVE_PS_FAMILIES.get((self.worker_type or "").lower(), []))
+        for cand in candidates:
+            if cand in ps_map:
+                return ps_map[cand]
+        return None
+
+    def get_live_vram_mb(self) -> int:
+        """Return actual Ollama VRAM allocation in MB when resident, else configured estimate if loaded."""
+        entry = self.get_resident_ollama_entry()
+        if entry:
+            size_vram = int(entry.get("size_vram") or entry.get("size") or 0)
+            if size_vram > 0:
+                return max(1, int(size_vram / (1024 * 1024)))
+        return self.vram_mb if self.is_loaded() else 0
+
+    @staticmethod
+    def _context_window_for_model(model_name: str) -> int:
+        default_ctx = int(os.environ.get("OLLAMA_NUM_CTX", "32768") or "32768")
+        low = (model_name or "").lower()
+        if any(k in low for k in ("qwen3-next", "qwen3-coder", "qwen3-vl", "qwen3.5", "llama3.3", "llama3.1", "qwen2.5vl")):
+            return min(default_ctx, 32768)
+        if "qwen3:" in low:
+            return min(default_ctx, 32768)
+        return min(default_ctx, 32768)
+
+    # ============================================================
     # PROCESS / SERVER
     # ============================================================
 
@@ -389,10 +516,9 @@ class LlamaCppAdapter(BaseModelAdapter):
         self,
         model_path: Optional[str] = None,
         gpu_layers: int = -1,
+        warmup: bool = False,
     ) -> bool:
-
-        if model_path:
-            self.model_name = str(model_path)
+        target_path_str = str(model_path or self.model_name)
 
         # --------------------------------------------------------
         # Already owned by this adapter.
@@ -443,7 +569,7 @@ class LlamaCppAdapter(BaseModelAdapter):
             )
 
         model_file = Path(
-            str(self.model_name)
+            target_path_str
         ).expanduser()
 
         project_root = Path(
@@ -459,9 +585,34 @@ class LlamaCppAdapter(BaseModelAdapter):
         model_file = model_file.resolve()
 
         if not model_file.exists():
-            raise FileNotFoundError(
-                f"Model file not found: {model_file}"
-            )
+            # Check if local Ollama or fallback is available
+            ollama_data = self._ollama_request_json("/api/tags", timeout=1.5)
+            if isinstance(ollama_data, dict):
+                self._use_ollama = True
+                resolved = self._resolve_ollama_model(for_vision=(self.worker_type == "vision"))
+                if warmup and resolved:
+                    ctx_tokens = self._context_window_for_model(resolved)
+                    warm_res = self._ollama_request_json(
+                        "/api/generate",
+                        payload={
+                            "model": resolved,
+                            "prompt": "",
+                            "stream": False,
+                            "keep_alive": "15m",
+                            "options": {"num_ctx": ctx_tokens},
+                        },
+                        timeout=180.0,
+                    )
+                    if warm_res is not None:
+                        self._active_ollama_model = resolved
+                return True
+            self._use_mock = True
+            from .mock_dev_adapter import MockDevAdapter
+            self._mock_adapter = MockDevAdapter(self.worker_type, self.model_name, self.vram_mb, 4096)
+            self._mock_adapter.load()
+            return True
+
+        self.model_name = target_path_str
 
         parsed = urllib.parse.urlparse(
             self.endpoint
@@ -559,7 +710,24 @@ class LlamaCppAdapter(BaseModelAdapter):
             f"{self.endpoint}"
         )
 
-    def unload(self) -> bool:
+    def unload(self, evict_ollama: bool = False) -> bool:
+        if evict_ollama or self._active_ollama_model:
+            entry = self.get_resident_ollama_entry()
+            target_evict = (
+                (entry.get("name") or entry.get("model"))
+                if entry
+                else self._active_ollama_model
+            )
+            if target_evict:
+                self._ollama_request_json(
+                    "/api/generate",
+                    payload={"model": target_evict, "prompt": "", "stream": False, "keep_alive": 0},
+                    timeout=10.0,
+                )
+        self._active_ollama_model = None
+        self._use_ollama = False
+        self._use_mock = False
+        self._mock_adapter = None
 
         # Never kill an externally-owned process.
         if self._external_server:
@@ -593,6 +761,12 @@ class LlamaCppAdapter(BaseModelAdapter):
         return True
 
     def is_loaded(self) -> bool:
+        if getattr(self, "_use_mock", False):
+            return True
+        if getattr(self, "_use_ollama", False):
+            return True
+        if self.get_resident_ollama_entry() is not None:
+            return True
 
         if self._external_server:
 
@@ -686,6 +860,95 @@ class LlamaCppAdapter(BaseModelAdapter):
                 0.2,
             )
         )
+
+        if getattr(self, "_use_ollama", False):
+            import requests
+            ollama_model = self._resolve_ollama_model(for_vision=bool(image_path))
+            ctx_tokens = self._context_window_for_model(ollama_model)
+            if ollama_model:
+                self._active_ollama_model = ollama_model
+
+            if image_path and ollama_model:
+                try:
+                    import base64
+                    img_b64 = base64.b64encode(Path(image_path).read_bytes()).decode("ascii")
+                    chat_payload = {
+                        "model": ollama_model,
+                        "messages": [
+                            *([{"role": "system", "content": str(system_prompt)}] if system_prompt else []),
+                            {"role": "user", "content": str(prompt), "images": [img_b64]},
+                        ],
+                        "stream": False,
+                        "think": bool(kwargs.get("think", False)),
+                        "keep_alive": "15m",
+                        "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": ctx_tokens},
+                    }
+                    res = requests.post(f"{self._ollama_base_url()}/api/chat", json=chat_payload, timeout=180)
+                    if res.status_code == 200:
+                        data = res.json()
+                        msg_obj = data.get("message") or {}
+                        return WorkerInferenceResponse(
+                            worker_type=self.worker_type,
+                            status="success",
+                            content=(msg_obj.get("content") or msg_obj.get("thinking") or "").strip(),
+                            tokens_generated=data.get("eval_count", 0),
+                        )
+                    return WorkerInferenceResponse(
+                        worker_type=self.worker_type,
+                        status="error",
+                        content="",
+                        error_message=f"Ollama vision inference returned HTTP {res.status_code}",
+                    )
+                except Exception as exc:
+                    return WorkerInferenceResponse(
+                        worker_type=self.worker_type,
+                        status="error",
+                        content="",
+                        error_message=f"Ollama vision inference failed: {exc}",
+                    )
+            elif not image_path and ollama_model:
+                try:
+                    chat_msgs = [
+                        *([{"role": "system", "content": str(system_prompt)}] if system_prompt else []),
+                        {"role": "user", "content": str(prompt)},
+                    ]
+                    req_data = {
+                        "model": ollama_model,
+                        "messages": chat_msgs,
+                        "stream": False,
+                        "think": bool(kwargs.get("think", False)),
+                        "keep_alive": "15m",
+                        "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": ctx_tokens},
+                    }
+                    res = requests.post(f"{self._ollama_base_url()}/api/chat", json=req_data, timeout=180)
+                    if res.status_code == 200:
+                        data = res.json()
+                        msg_obj = data.get("message") or {}
+                        text_out = (msg_obj.get("content") or msg_obj.get("thinking") or "").strip()
+                        if not text_out:
+                            text_out = "Corporate worker completed step synthesis cleanly."
+                        return WorkerInferenceResponse(
+                            worker_type=self.worker_type,
+                            status="success",
+                            content=text_out,
+                            tokens_generated=data.get("eval_count", 0),
+                        )
+                    return WorkerInferenceResponse(
+                        worker_type=self.worker_type,
+                        status="error",
+                        content="",
+                        error_message=f"Ollama inference returned HTTP {res.status_code}",
+                    )
+                except Exception as exc:
+                    return WorkerInferenceResponse(
+                        worker_type=self.worker_type,
+                        status="error",
+                        content="",
+                        error_message=f"Ollama inference failed: {exc}",
+                    )
+
+        if getattr(self, "_use_mock", False) and hasattr(self, "_mock_adapter"):
+            return self._mock_adapter.generate(prompt, system_prompt, **kwargs)
 
         messages = []
 

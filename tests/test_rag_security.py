@@ -1,41 +1,36 @@
-"""Tests for Pre-Retrieval RAG Access Control and Document Filtering."""
+"""Tests for Pre-Retrieval RAG Access Control and Document Filtering (Corporate KB)."""
 
 import unittest
 from rag.engine import RAG_ENGINE
 
 
 class TestRAGSecurity(unittest.TestCase):
-    def test_grade_1_cannot_retrieve_confidential_sop(self):
-        # Grade 1 queries for safety interlock matrix (which is CONFIDENTIAL)
+    def test_grade_1_cannot_retrieve_confidential_soc2_doc(self):
         res = RAG_ENGINE.search(
-            query="safety interlock matrix emergency depressurization",
+            query="SOC2 incident response CC6.1 audit escalation",
             role="GRADE_1",
-            user_id="usr_op101",
+            user_id="usr_analyst_101",
         )
         self.assertTrue(res["success"])
-        # Verify that no CONFIDENTIAL documents were retrieved
         for r in res["results"]:
             self.assertEqual(r["classification"], "PUBLIC_INTERNAL")
         self.assertGreater(res["security_metrics"]["docs_excluded_by_security_filter"], 0)
 
-    def test_grade_3_can_retrieve_confidential_sop(self):
-        # Grade 3 plant superintendent queries for safety interlock matrix
+    def test_grade_3_can_retrieve_confidential_soc2_doc(self):
         res = RAG_ENGINE.search(
-            query="safety interlock matrix emergency depressurization",
+            query="SOC2 incident response CC6.1 audit escalation",
             role="GRADE_3",
-            user_id="usr_super303",
+            user_id="usr_director_303",
         )
         self.assertTrue(res["success"])
-        # Should include CONFIDENTIAL document
         classifications = [r["classification"] for r in res["results"]]
         self.assertIn("CONFIDENTIAL", classifications)
 
     def test_highly_confidential_excluded_from_standard_rag(self):
-        # Even Grade 3 does not get HIGHLY_CONFIDENTIAL secret catalyst recipe in general search
         res = RAG_ENGINE.search(
-            query="active zeolite platinum catalyst regeneration",
+            query="Project Helios M&A valuation compensation committee",
             role="GRADE_3",
-            user_id="usr_super303",
+            user_id="usr_director_303",
         )
         for r in res["results"]:
             self.assertNotEqual(r["classification"], "HIGHLY_CONFIDENTIAL")

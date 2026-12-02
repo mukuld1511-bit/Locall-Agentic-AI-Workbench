@@ -1,0 +1,19 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sovereign Corporate AI Workbench//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:CAL-203@apexcorp.local
+DTSTAMP:20261201T065244Z
+DTSTART:20261202T100000
+DTEND:20261202T110000
+SUMMARY:Engineering & Sovereign AI Sprint Planning
+LOCATION:Tech Wing B — Room 402
+ORGANIZER:MAILTO:manager_202@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:manager_202@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:siddharth.j@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:admin@apexcorp.local
+DESCRIPTION:Plan corporate multi-agent workflows and latency benchmarks on local GB10 cluster.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

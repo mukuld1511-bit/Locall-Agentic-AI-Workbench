@@ -1,0 +1,27 @@
+Message-ID: <179610796408.392401.2515353638189613260.MAIL-1002@apexcorp.local>
+Date: Tue, 01 Dec 2026 06:52:44 +0000
+From: secops@apexcorp.local
+To: admin@apexcorp.local, manager_202@apexcorp.local
+Subject: SOC2 Type II Audit Evidence & Swift Logistics Expired NDA Hold
+X-Sovereign-Mail-Engine: Scratch-RFC5322-v1
+X-DLP-Status: INTERNAL_CLEARED
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+X-Sovereign-SHA256:
+ 229bc7755a6be1efddcadc32f9b71a8ba98735bfd7ea9e13849d2cfc87c60dc4
+
+Hello,
+
+Ahead of Friday's Sentinel Cyber Assurance walkthrough, our vendor audit flag=
+ged Swift Logistics & Facilities (VND-05) with an EXPIRED NDA and missing SOC=
+2 attestation. Invoice INV-2026-444 ($8,200) is placed on HOLD.
+
+Action needed:
+1. Confirm we block non-compliant external email exports under CORP-STD-MAIL-=
+02.
+2. Notify Legal (Rohan Deshmukh) to issue Mutual NDA v2.4.
+3. Track remediation in the SOC2 board readiness task list.
+
+Best,
+Vikram Nair

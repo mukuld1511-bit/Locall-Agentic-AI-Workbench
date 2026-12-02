@@ -1,0 +1,19 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sovereign Corporate AI Workbench//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:CAL-201@apexcorp.local
+DTSTAMP:20261201T065244Z
+DTSTART:20261201T100000
+DTEND:20261201T110000
+SUMMARY:Q4 Executive Variance & Treasury Alignment
+LOCATION:Executive Suite B / Sovereign Meet
+ORGANIZER:MAILTO:cfo@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:admin@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:cfo@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:director_303@apexcorp.local
+DESCRIPTION:Review +7.9% ENG cloud-free compute capex variance and Q4 close milestones.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

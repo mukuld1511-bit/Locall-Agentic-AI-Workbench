@@ -1,15 +1,10 @@
-"""Canonical Tool Registry & Schemas for Sovereign Industrial Operations.
+"""Canonical Tool Registry & Schemas for Sovereign Agentic AI Workbench.
 
-Every tool exposed to the 500M Organizer MUST be registered here with:
-- Strict JSON input/output schema
-- Required RBAC permission
-- Risk Level (LOW, MEDIUM, HIGH, CRITICAL)
-- Execution timeout and resource limits
-- Audit categorization
-Arbitrary shell execution is FORBIDDEN.
+Registers genuine, practical scratch-built tools executed under strict RBAC, Policy, and Audit controls.
+Arbitrary host shell execution and unapproved cloud egress are forbidden.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
 
@@ -24,6 +19,7 @@ class ToolDefinition:
     audit_category: str
     timeout_seconds: int = 15
     network_required: bool = False
+    category: str = "agentic"
     implementation: Optional[Callable[..., Dict[str, Any]]] = None
 
 
@@ -42,10 +38,12 @@ class ToolRegistry:
             {
                 "name": t.name,
                 "description": t.description,
+                "category": t.category,
                 "required_permissions": t.required_permissions,
                 "risk_level": t.risk_level,
                 "network_required": t.network_required,
                 "timeout_seconds": t.timeout_seconds,
+                "input_schema": t.input_schema,
             }
             for t in self._tools.values()
         ]

@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sovereign Corporate AI Workbench//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:CAL-204@apexcorp.local
+DTSTAMP:20261201T065244Z
+DTSTART:20261203T150000
+DTEND:20261203T160000
+SUMMARY:FinCore 3-Year Enterprise Renewal Steering
+LOCATION:Boardroom A
+ORGANIZER:MAILTO:sales@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:sales@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:cfo@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:legal@apexcorp.local
+ATTENDEE;RSVP=TRUE:MAILTO:director_303@apexcorp.local
+DESCRIPTION:Evaluate 8% multi-year volume discount and legal indemnity clauses.
+STATUS:CONFIRMED
+END:VEVENT
+END:VCALENDAR

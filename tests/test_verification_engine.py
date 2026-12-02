@@ -70,19 +70,18 @@ class TestArtifactVerification(unittest.TestCase):
 
     def test_valid_docx_verification(self):
         """A valid .docx file should pass structural verification."""
-        # Generate a test docx first
         from tools.documents.doc_generator import DOC_GENERATOR
         gen_result = DOC_GENERATOR.generate_approval_note_docx(
-            "E-TEST-001",
-            {"measured_thickness_mm": 8.4, "min_required_thickness_mm": 6.5},
-            "TestEngineer",
+            "Q4-TEST-001",
+            {"department": "Finance & Treasury", "amount_usd": 95000.0, "variance_pct": 7.9},
+            "TestManager",
         )
         self.assertTrue(gen_result["success"])
 
         # Verify it
         verif = VERIFICATION.verify_artifact(
             gen_result["file_path"],
-            required_sections=["MRPL", "Inspection"],
+            required_sections=["Sovereign", "Approval"],
         )
         self.assertEqual(verif.status, "PASS")
         self.assertGreater(len(verif.checks_passed), 0)
@@ -91,8 +90,8 @@ class TestArtifactVerification(unittest.TestCase):
         """A valid .xlsx file should pass structural verification."""
         from tools.documents.doc_generator import DOC_GENERATOR
         gen_result = DOC_GENERATOR.generate_efficiency_xlsx(
-            "E-TEST-002",
-            {"avg_flow_kg_h": 45000, "avg_delta_t_c": 75.5},
+            "Q4-TEST-002",
+            {"fin_budget": 600000, "fin_spend": 578400},
         )
         self.assertTrue(gen_result["success"])
 
@@ -103,8 +102,8 @@ class TestArtifactVerification(unittest.TestCase):
         """A valid .pptx file should pass structural verification."""
         from tools.documents.doc_generator import DOC_GENERATOR
         gen_result = DOC_GENERATOR.generate_presentation_pptx(
-            "E-TEST-003",
-            {"measured_thickness_mm": 8.4, "remaining_life_years": 3.17},
+            "Q4-TEST-003",
+            {"summary": "Q4 Corporate Margin verified."},
         )
         self.assertTrue(gen_result["success"])
 
@@ -115,11 +114,11 @@ class TestArtifactVerification(unittest.TestCase):
         """File missing mandatory sections should fail verification."""
         # Create a minimal text file
         test_path = GLOBAL_CONFIG.ARTIFACTS_DIR / "test_minimal.txt"
-        test_path.write_text("This is a minimal test file with no industrial content.", encoding="utf-8")
+        test_path.write_text("This is a minimal test file with no corporate approval content.", encoding="utf-8")
 
         verif = VERIFICATION.verify_artifact(
             str(test_path),
-            required_sections=["MRPL", "API 510", "Equipment Tag"],
+            required_sections=["Sovereign Corporate Holdings", "SOC2", "Treasury"],
         )
         self.assertEqual(verif.status, "FAIL")
         self.assertGreater(len(verif.checks_failed), 0)

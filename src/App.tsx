@@ -12,12 +12,12 @@ import {
   FolderPlus, Gauge, Radio, Octagon, Flame, Power, Disc,
   Network, GitFork, ArrowDown, Cpu as CpuIcon,
   RotateCcw, SlidersHorizontal, TrendingUp, TrendingDown, Wind,
-  Download, Filter
+  Download, Filter, Briefcase, Mail, Calendar
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import anime from 'animejs';
-import Editor from '@monaco-editor/react';
-import { ThreeMachineCanvas } from './components/ThreeMachineCanvas';
+import { RichMarkdown } from './components/RichMarkdown';
+import { CorporateWorkspace } from './components/CorporateWorkspace';
 
 const API = 'http://127.0.0.1:8088';
 
@@ -104,6 +104,212 @@ function WindowControls() {
   );
 }
 
+interface MessageOrganizerMeta {
+  model?: string;
+  message?: string;
+  task_type?: string;
+  route_role?: string;
+  target_model?: string;
+  latency_ms?: number;
+  steps?: Array<{ step?: number; action?: string; worker?: string; tool?: string }>;
+  tools?: string[];
+}
+
+function OrganizerDispatchCard({ organizer }: { organizer: MessageOrganizerMeta }) {
+  const [expanded, setExpanded] = useState(true);
+
+  if (!organizer) return null;
+
+  const targetRole = (organizer.route_role || 'general').toUpperCase();
+  const targetEngine = organizer.target_model || 'Specialist Worker';
+
+  return (
+    <div className="mb-3 border-2 border-black bg-[#0d1218] p-3 text-xs font-mono shadow-[3px_3px_0px_#000000]">
+      {/* Top Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+        <div className="flex items-center space-x-2">
+          <span className="flex items-center border border-black bg-[#ffe600] px-2 py-0.5 text-[10px] font-black uppercase text-black shadow-[1px_1px_0px_#000000]">
+            <Cpu className="mr-1 h-3 w-3 text-black" />
+            Organizer-500M
+          </span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Pre-Routing Dispatch
+          </span>
+        </div>
+        <div className="flex items-center space-x-1.5">
+          <span className="border border-slate-700 bg-black px-1.5 py-0.5 text-[9px] font-bold text-[#00f0ff]">
+            ⚡ {organizer.latency_ms || 35}ms
+          </span>
+          <span className="border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
+            → {targetRole}
+          </span>
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="border border-slate-800 bg-black p-0.5 text-slate-400 hover:text-white"
+            title={expanded ? 'Collapse Organizer Card' : 'Expand Organizer Card'}
+          >
+            {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Organizer User-Facing Communication */}
+      {organizer.message && (
+        <div className="mt-2.5 border-l-4 border-y border-r border-slate-800 border-l-[#ffe600] bg-black/85 p-2.5">
+          <div className="mb-1 flex items-center justify-between text-[10px] font-black uppercase text-[#ffe600]">
+            <span className="flex items-center space-x-1.5">
+              <Bot className="h-3 w-3 text-[#ffe600]" />
+              <span>Organizer Initial Statement to User</span>
+            </span>
+            <span className="text-[9px] font-normal text-slate-400">Air-Gapped Sovereign SFT</span>
+          </div>
+          <p className="select-text font-mono text-[11px] italic leading-relaxed text-amber-100">
+            "{organizer.message}"
+          </p>
+        </div>
+      )}
+
+      {/* Expanded Details: Subtask plan & Tool allocation */}
+      {expanded && (
+        <>
+          {organizer.steps && organizer.steps.length > 0 && (
+            <div className="mt-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                <span className="flex items-center space-x-1">
+                  <GitBranch className="h-3 w-3 text-[#00f0ff]" />
+                  <span>Decomposed Subtasks & Delegation Plan</span>
+                </span>
+                {organizer.task_type && (
+                  <span className="border border-slate-700 bg-black px-1.5 py-0.5 text-[9px] uppercase text-[#00f0ff]">
+                    {organizer.task_type}
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-1">
+                {organizer.steps.map((st, sIdx) => (
+                  <div
+                    key={sIdx}
+                    className="flex items-center justify-between border border-slate-800 bg-black/60 px-2 py-1.5 text-[10.5px]"
+                  >
+                    <div className="flex min-w-0 items-center space-x-2">
+                      <span className="shrink-0 bg-[#ffe600] px-1 text-[9px] font-black text-black">
+                        #{st.step || sIdx + 1}
+                      </span>
+                      <span className="truncate text-slate-200">{st.action}</span>
+                    </div>
+                    <div className="ml-2 flex shrink-0 items-center space-x-1.5">
+                      {st.tool && (
+                        <span className="border border-slate-700 bg-slate-900 px-1 font-mono text-[9px] text-amber-300">
+                          tool:{st.tool}
+                        </span>
+                      )}
+                      {st.worker && (
+                        <span className="border border-slate-700 bg-black px-1 text-[9px] font-bold uppercase text-[#00f0ff]">
+                          {st.worker}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {organizer.tools && organizer.tools.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1 text-[9px]">
+              <span className="font-bold uppercase text-slate-400">Tools Bound:</span>
+              {organizer.tools.map((t, tidx) => (
+                <span key={tidx} className="border border-slate-800 bg-black px-1.5 py-0.5 font-mono text-amber-200">
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-2.5 flex items-center justify-between border-t border-dashed border-slate-800 pt-2 text-[9px] uppercase text-slate-500">
+            <span className="flex items-center space-x-1">
+              <Zap className="h-3 w-3 text-[#00f0ff]" />
+              <span>Handoff Complete → Executing Heavy Specialist:</span>
+            </span>
+            <span className="font-bold text-slate-300">{targetEngine}</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+interface ToolTraceEntry {
+  tool: string;
+  arguments: Record<string, any>;
+  ok: boolean;
+  denied: boolean;
+  result: any;
+}
+
+function AgenticToolTraceCard({ trace }: { trace: ToolTraceEntry[] }) {
+  const [open, setOpen] = useState(true);
+  if (!trace || trace.length === 0) return null;
+
+  return (
+    <div className="mb-3 border-2 border-black bg-white p-2.5 text-xs font-mono shadow-[3px_3px_0px_#000000]">
+      <div className="flex items-center justify-between border-b border-black/20 pb-1.5">
+        <div className="flex items-center space-x-2">
+          <span className="bg-[#00e676] border border-black px-1.5 py-0.5 text-[10px] font-black uppercase text-black flex items-center space-x-1">
+            <Wrench className="w-3 h-3" />
+            <span>CORPORATE AGENTIC TOOLS ({trace.length})</span>
+          </span>
+        </div>
+        <button
+          onClick={() => setOpen(!open)}
+          className="text-[10px] font-black px-1.5 py-0.5 border border-black bg-[#f5f4ef] hover:bg-[#ffe600] cursor-pointer"
+        >
+          {open ? 'HIDE' : 'SHOW'}
+        </button>
+      </div>
+      {open && (
+        <div className="mt-2 space-y-1.5">
+          {trace.map((t, idx) => (
+            <div key={idx} className="border border-black bg-[#f5f4ef] p-2 text-[10.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-black">#{idx + 1} · {t.tool}</span>
+                <span className={`px-1.5 py-0.5 border border-black text-[9px] font-black uppercase ${
+                  t.ok ? 'bg-[#00e676] text-black' : 'bg-[#ff3366] text-white'
+                }`}>
+                  {t.ok ? 'ALLOWED · OK' : t.denied ? 'DENIED (RBAC/DLP)' : 'FAILED'}
+                </span>
+              </div>
+              {t.arguments && Object.keys(t.arguments).length > 0 && (
+                <div className="text-[10px] text-slate-600 mt-0.5 truncate">
+                  args: <code>{JSON.stringify(t.arguments)}</code>
+                </div>
+              )}
+              {t.denied && t.result?.reason && (
+                <div className="text-[10px] text-[#ff3366] font-bold mt-0.5">{t.result.reason}</div>
+              )}
+              {t.ok && t.result?.email_id && (
+                <div className="text-[10px] text-emerald-800 font-bold mt-0.5">
+                  Mail ID: {t.result.email_id} ({t.result.folder || t.result.status})
+                </div>
+              )}
+              {t.ok && t.result?.event_id && (
+                <div className="text-[10px] text-emerald-800 font-bold mt-0.5">
+                  Meeting Booked: {t.result.event_id} ({t.result.start_iso})
+                </div>
+              )}
+              {t.ok && t.result?.task_id && (
+                <div className="text-[10px] text-emerald-800 font-bold mt-0.5">
+                  Task: {t.result.task_id}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface Message {
   id: string;
   sender: 'user' | 'assistant' | 'system';
@@ -114,183 +320,159 @@ interface Message {
     path: string;
     type: string;
   };
+  organizer?: MessageOrganizerMeta;
+  tool_trace?: ToolTraceEntry[];
 }
 
 interface ChatEntry { chat_id: string; title: string; created: string; updated: string; }
 interface SandboxFile { name: string; is_dir: boolean; size: number; }
 interface WorkerModel { worker_type: string; model_name: string; capabilities: string[]; vram_required_mb: number; ram_required_mb: number; license: string; is_loaded: boolean; }
-interface IdeTab { path: string; name: string; content: string; modified: boolean; language: string; }
-interface IdeFileNode { name: string; path: string; is_dir: boolean; children?: IdeFileNode[]; size?: number; }
 
 const DEFAULT_MODELS: WorkerModel[] = [
   {
     worker_type: 'organizer',
-    model_name: 'Sovereign-Router-0.5B-GGUF',
-    vram_required_mb: 950,
+    model_name: 'Organizer-500M-Corporate-v1',
+    vram_required_mb: 1200,
     ram_required_mb: 2048,
     is_loaded: true,
-    capabilities: ['fast_intent', 'orchestration', 'ast_dispatch'],
+    capabilities: ['intent_classification', 'workflow_decomposition', '4_worker_auto_routing', 'tool_selection'],
+    license: 'Local deployment artifact (Custom SFT)'
+  },
+  {
+    worker_type: 'general',
+    model_name: 'Qwen3-Next-80B-A3B-Instruct-Q4_K_M',
+    vram_required_mb: 50000,
+    ram_required_mb: 65536,
+    is_loaded: true,
+    capabilities: ['256k_context', 'tool_calling', 'corporate_agentic_tools', 'reasoning'],
     license: 'Apache-2.0'
   },
   {
-    worker_type: 'reasoning',
-    model_name: 'DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M',
-    vram_required_mb: 1850,
-    ram_required_mb: 4096,
+    worker_type: 'coding',
+    model_name: 'Qwen3-Coder-Next-80B-A3B-Q4_K_M',
+    vram_required_mb: 52000,
+    ram_required_mb: 65536,
     is_loaded: false,
-    capabilities: ['deep_reasoning', 'scada_triage', 'math_verification'],
-    license: 'MIT'
-  },
-  {
-    worker_type: 'coder',
-    model_name: 'Qwen-2.5-Coder-7B-Instruct-Q2_K',
-    vram_required_mb: 3180,
-    ram_required_mb: 6144,
-    is_loaded: false,
-    capabilities: ['python_sandbox', 'sql_synthesis', 'modbus_scripting'],
+    capabilities: ['256k_context', 'python_sandbox', 'financial_modeling', 'sql_synthesis'],
     license: 'Apache-2.0'
   },
   {
     worker_type: 'vision',
-    model_name: 'Qwen2.5-VL-3B-Instruct-Q4_K_M',
-    vram_required_mb: 2450,
-    ram_required_mb: 4096,
+    model_name: 'Qwen2.5-VL-72B-Instruct-Q4_K_M',
+    vram_required_mb: 48900,
+    ram_required_mb: 65536,
     is_loaded: false,
-    capabilities: ['pid_blueprint_ocr', 'schematic_inspection', 'thermal_cv'],
-    license: 'Apache-2.0'
+    capabilities: ['125k_context', 'chart_ocr', 'slide_inspection', 'visual_qa'],
+    license: 'Qwen Research'
+  },
+  {
+    worker_type: 'document',
+    model_name: 'Llama-3.3-70B-Instruct-Q4_K_M',
+    vram_required_mb: 43000,
+    ram_required_mb: 65536,
+    is_loaded: false,
+    capabilities: ['128k_context', 'rag_synthesis', 'nda_contract_review', 'soc2_compliance'],
+    license: 'Llama 3.3 Community'
   }
 ];
 
-const DEFAULT_MACHINERY = [
-  {
-    id: 'TANK_101',
-    name: 'Raw Crude Intermediate Buffer Storage Tank (TK-101)',
-    unit: 'Tank Farm & Buffer Storage',
-    status: 'RUNNING',
-    rpm: 0,
-    vibration_mms: 0.22,
-    pressure_bar: 2.4,
-    temperature_c: 32.5,
-    flow_rate_m3h: 1800.0,
-    lube_oil_pressure_bar: 0,
-    health_index: 97,
-    gas_detector_ppm: 0.4,
-    min_clearance: 'GRADE_1',
-    emergency_stop_role: 'GRADE_2'
-  },
-  {
-    id: 'PUMP_301A',
-    name: 'Crude Feed Charge Pump (CDU-301A)',
-    unit: 'Crude Distillation Unit',
-    status: 'RUNNING',
-    rpm: 2950,
-    vibration_mms: 1.4,
-    pressure_bar: 18.2,
-    temperature_c: 68.4,
-    flow_rate_m3h: 420.0,
-    lube_oil_pressure_bar: 3.8,
-    health_index: 92,
-    gas_detector_ppm: 2.1,
-    min_clearance: 'GRADE_1',
-    emergency_stop_role: 'GRADE_2'
-  },
-  {
-    id: 'PUMP_301B',
-    name: 'Condensate Booster & Skid Drainage (CDU-301B)',
-    unit: 'Auxiliary Pump Bay',
-    status: 'RUNNING',
-    rpm: 1450,
-    vibration_mms: 1.14,
-    pressure_bar: 12.5,
-    temperature_c: 48.2,
-    flow_rate_m3h: 210.0,
-    lube_oil_pressure_bar: 3.2,
-    health_index: 95,
-    gas_detector_ppm: 1.0,
-    min_clearance: 'GRADE_1',
-    emergency_stop_role: 'GRADE_2'
-  },
-  {
-    id: 'FURNACE_BLOWER_401',
-    name: 'Atmospheric Heater Draft Forced Blower (F-101)',
-    unit: 'Furnace F-101',
-    status: 'RUNNING',
-    rpm: 1450,
-    vibration_mms: 1.2,
-    pressure_bar: 3.2,
-    temperature_c: 56.4,
-    flow_rate_m3h: 2100.0,
-    lube_oil_pressure_bar: 3.2,
-    health_index: 96,
-    gas_detector_ppm: 4.5,
-    min_clearance: 'GRADE_2',
-    emergency_stop_role: 'GRADE_2'
-  },
-  {
-    id: 'COMPRESSOR_102',
-    name: 'Hydrocracker Multi-Stage H2 Compressor (HCU-102)',
-    unit: 'Hydrocracker Unit (HCU)',
-    status: 'RUNNING',
-    rpm: 11400,
-    vibration_mms: 3.1,
-    pressure_bar: 145.0,
-    temperature_c: 142.8,
-    flow_rate_m3h: 850.0,
-    lube_oil_pressure_bar: 4.5,
-    health_index: 88,
-    gas_detector_ppm: 0.8,
-    min_clearance: 'GRADE_3',
-    emergency_stop_role: 'GRADE_3'
-  },
-  {
-    id: 'VESSEL_201',
-    name: 'High-Pressure Hydrotreater Separator Drum (V-201)',
-    unit: 'Gas-Liquid Separation',
-    status: 'RUNNING',
-    rpm: 0,
-    vibration_mms: 0.45,
-    pressure_bar: 120.0,
-    temperature_c: 82.0,
-    flow_rate_m3h: 620.0,
-    lube_oil_pressure_bar: 0,
-    health_index: 98,
-    gas_detector_ppm: 0.5,
-    min_clearance: 'GRADE_2',
-    emergency_stop_role: 'GRADE_3'
-  },
-  {
-    id: 'EXPANDER_TURBINE_205',
-    name: 'FCC Flue Gas Power Recovery Turbine (FCCU-205)',
-    unit: 'Fluid Catalytic Cracker (FCCU)',
-    status: 'RUNNING',
-    rpm: 4800,
-    vibration_mms: 2.8,
-    pressure_bar: 28.4,
-    temperature_c: 218.0,
-    flow_rate_m3h: 1250.0,
-    lube_oil_pressure_bar: 4.2,
-    health_index: 85,
-    gas_detector_ppm: 1.2,
-    min_clearance: 'GRADE_3',
-    emergency_stop_role: 'GRADE_3'
-  },
-  {
-    id: 'CONVEYOR_101',
-    name: 'Petroleum Coke & Sulfur Flake Conveyor (CV-101)',
-    unit: 'Solids Handling & Dispatch',
-    status: 'RUNNING',
-    rpm: 850,
-    vibration_mms: 0.85,
-    pressure_bar: 1.0,
-    temperature_c: 41.0,
-    flow_rate_m3h: 150.0,
-    lube_oil_pressure_bar: 2.5,
-    health_index: 91,
-    gas_detector_ppm: 0.2,
-    min_clearance: 'GRADE_1',
-    emergency_stop_role: 'GRADE_2'
+export interface HardwareTelemetry {
+  device_name: string;
+  device_type: string;
+  driver_version: string;
+  compute_cap: string;
+  vram_total_mb: number;
+  vram_used_mb: number;
+  vram_free_mb: number;
+  vram_utilization_pct: number;
+  gpu_temp_c: number | null;
+  power_draw_w: number | null;
+  gpu_utilization_pct: number | null;
+  ram_total_mb: number;
+  ram_used_mb: number;
+  ram_free_mb: number;
+  ram_utilization_pct: number;
+  cpu_utilization_pct: number;
+  active_processes: Array<{ pid: number; name: string; used_memory_mb: number }>;
+  model_vram_used_mb?: number;
+  vram_budget_mb?: number;
+  timestamp: number;
+  latency_ms: number;
+}
+
+const VramSparkline = ({
+  history,
+  height = 54,
+  strokeColor = '#000000',
+  fillColor = '#00e676',
+}: {
+  history: Array<{ time: string; vramMb: number; gpuUtil: number }>;
+  height?: number;
+  strokeColor?: string;
+  fillColor?: string;
+}) => {
+  if (!history || history.length < 2) {
+    return (
+      <div className="h-12 flex items-center justify-center text-[10px] font-mono text-slate-500 bg-white border border-black">
+        <Loader2 className="w-3 h-3 mr-1.5 animate-spin text-black" />
+        LIVE VRAM OSCILLOSCOPE CONNECTING...
+      </div>
+    );
   }
-];
+
+  const vramValues = history.map(h => h.vramMb);
+  const minV = Math.min(...vramValues);
+  const maxV = Math.max(...vramValues, minV + 50);
+  const range = maxV - minV || 1;
+  const width = 320;
+
+  const points = history.map((h, i) => {
+    const x = (i / (history.length - 1)) * width;
+    const y = height - ((h.vramMb - minV) / range) * (height - 12) - 6;
+    return `${x},${y}`;
+  }).join(' ');
+
+  const currentMb = history[history.length - 1].vramMb;
+
+  return (
+    <div className="relative w-full">
+      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-12 overflow-visible bg-white border border-black">
+        <defs>
+          <linearGradient id="vramFillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor={fillColor} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={fillColor} stopOpacity="0.05" />
+          </linearGradient>
+        </defs>
+        <polygon
+          fill="url(#vramFillGrad)"
+          points={`0,${height} ${points} ${width},${height}`}
+        />
+        <polyline
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={points}
+        />
+        {(() => {
+          const lastX = width;
+          const lastY = height - ((currentMb - minV) / range) * (height - 12) - 6;
+          return (
+            <circle cx={lastX} cy={lastY} r="4.5" fill={fillColor} stroke="#000000" strokeWidth="2" />
+          );
+        })()}
+      </svg>
+      <div className="flex justify-between items-center text-[9px] font-mono text-slate-600 mt-1 font-bold">
+        <span>-30s</span>
+        <span className="text-black bg-[#ffe600] px-1.5 py-0.5 border border-black">
+          PEAK: {maxV.toLocaleString()} MB · LIVE: {currentMb.toLocaleString()} MB
+        </span>
+        <span>NOW</span>
+      </div>
+    </div>
+  );
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('home');
@@ -323,7 +505,7 @@ export default function App() {
       user_id: 'usr_admin',
       username: 'admin',
       full_name: 'System Administrator',
-      department: 'Engineering & Technology',
+      department: 'Information Security & IT',
       role: 'ADMIN',
     };
   });
@@ -331,9 +513,6 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState('admin123');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-  const [currentWorkspaceFolder, setCurrentWorkspaceFolder] = useState<string | null>(null);
-  const [folderInputModalOpen, setFolderInputModalOpen] = useState<boolean>(false);
-  const [manualFolderPath, setManualFolderPath] = useState<string>('');
 
   // Backend System State
   const [backendOnline, setBackendOnline] = useState(false);
@@ -341,17 +520,35 @@ export default function App() {
   const [models, setModels] = useState<WorkerModel[]>(DEFAULT_MODELS);
   const [modelMetrics, setModelMetrics] = useState<any>(null);
 
+  // ─── LIVE VRAM & HARDWARE TELEMETRY STATE (1000ms STREAM) ───
+  const [liveTelemetry, setLiveTelemetry] = useState<HardwareTelemetry | null>(null);
+  const [telemetryHistory, setTelemetryHistory] = useState<Array<{ time: string; vramMb: number; gpuUtil: number }>>([]);
+  const [isTelemetryModalOpen, setIsTelemetryModalOpen] = useState(false);
+
+  // Computed Live Telemetry Values
+  const currentLiveVramUsed = liveTelemetry?.vram_used_mb ?? systemStatus?.hardware?.used_vram_mb ?? systemStatus?.vram_used_mb ?? 21800;
+  const currentLiveVramTotal = liveTelemetry?.vram_total_mb ?? systemStatus?.hardware?.total_vram_mb ?? systemStatus?.vram_budget_mb ?? 122566;
+  const currentLiveVramFree = liveTelemetry?.vram_free_mb ?? Math.max(0, currentLiveVramTotal - currentLiveVramUsed);
+  const currentLiveVramPct = currentLiveVramTotal > 0 ? Math.round((currentLiveVramUsed / currentLiveVramTotal) * 100) : 0;
+  const currentGpuUtil = liveTelemetry?.gpu_utilization_pct ?? 0;
+  const currentGpuTemp = liveTelemetry?.gpu_temp_c ?? 48;
+  const currentPower = liveTelemetry?.power_draw_w ? Math.round(liveTelemetry.power_draw_w) : 16;
+  const currentRamUsed = liveTelemetry?.ram_used_mb ?? 13200;
+  const currentRamTotal = liveTelemetry?.ram_total_mb ?? 122566;
+  const currentRamPct = liveTelemetry?.ram_utilization_pct ?? 10.8;
+  const currentCpuPct = liveTelemetry?.cpu_utilization_pct ?? 0;
+
   // Model Management & Pulling State
   const [isPullModelOpen, setIsPullModelOpen] = useState(false);
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [pullLoading, setPullLoading] = useState(false);
   const [newModelForm, setNewModelForm] = useState({
-    model_id: 'deepseek-r1:1.5b',
-    worker_type: 'reasoning',
-    model_name: 'DeepSeek-R1-Distill-1.5B',
-    vram_required_mb: 1850,
-    ram_required_mb: 4096,
-    capabilities: 'deep_reasoning, scada_triage'
+    model_id: 'qwen3-next:80b',
+    worker_type: 'general',
+    model_name: 'Qwen3-Next-80B-A3B-Instruct-Q4_K_M',
+    vram_required_mb: 50000,
+    ram_required_mb: 65536,
+    capabilities: 'tool_calling, autonomous_control, 256k_context'
   });
   const [modelCatalog, setModelCatalog] = useState<any[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -360,107 +557,23 @@ export default function App() {
   const [chats, setChats] = useState<ChatEntry[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
 
-  // ─── SOVEREIGN STUDIO (IDE) STATE ───
-  const [ideFileTree, setIdeFileTree] = useState<IdeFileNode[]>([]);
-  const [ideTabs, setIdeTabs] = useState<IdeTab[]>([
-    {
-      path: 'main.py',
-      name: 'main.py',
-      content: `# Sovereign Industrial Studio\n# Air-Gapped Python Environment (SIH26117)\n\ndef verify_plant_safety():\n    print("System active. Sovereign Kernel standing by.")\n    print("Air-Gapped Zero-Egress Enforced.")\n    return True\n\nif __name__ == '__main__':\n    verify_plant_safety()\n`,
-      modified: false,
-      language: 'python'
-    }
-  ]);
-  const [activeIdeTabPath, setActiveIdeTabPath] = useState<string>('main.py');
-  const [ideNewFileName, setIdeNewFileName] = useState<string>('');
-  const [ideShowNewFileInput, setIdeShowNewFileInput] = useState<boolean>(false);
-  const [ideAgentPrompt, setIdeAgentPrompt] = useState<string>('');
-  const [ideAgentMessages, setIdeAgentMessages] = useState<{ role: 'user' | 'agent'; text: string; time: string }[]>([
-    { role: 'agent', text: 'Sovereign Studio Copilot ready. Highlight code or ask to refactor, verify API 510 calculations, or inspect safety logic.', time: new Date().toLocaleTimeString() }
-  ]);
-  const [ideAgentBusy, setIdeAgentBusy] = useState<boolean>(false);
-  const [ideBottomTab, setIdeBottomTab] = useState<'terminal' | 'problems' | 'output'>('terminal');
-  const [ideTerminalOutput, setIdeTerminalOutput] = useState<string[]>([
-    'Sovereign Studio Workspace v2.4 initialized',
-    'Local Sovereign Kernel connected: 127.0.0.1:8088',
-    'Type commands or click Run to execute.'
-  ]);
-  const [ideTerminalInput, setIdeTerminalInput] = useState<string>('');
-  const [ideTerminalRunning, setIdeTerminalRunning] = useState<boolean>(false);
-  const [ideActiveView, setIdeActiveView] = useState<'explorer' | 'agent'>('explorer');
-
-  // ─── PROGRAMMIZ-STYLE SANDBOX STATE ───
-  const [sandboxLanguage, setSandboxLanguage] = useState<string>('python');
-  const [sandboxCode, setSandboxCode] = useState<string>(
-    `# Sovereign Industrial Compiler (Programmiz Style)\n# Select language, modify code, and click Run.\n\nimport os\nimport sys\n\nprint(f"Executing in Sovereign Sandbox: {sys.version.split()[0]}")\nprint(f"Sandbox Directory: {os.getcwd()}")\n\n# Sample calculation: API 510 Remaining Wall Life\nt_actual = 12.5  # mm\nt_required = 8.0 # mm\ncorrosion_rate = 0.25 # mm/year\n\nremaining_life = (t_actual - t_required) / corrosion_rate\nprint(f"Calculated Equipment Remaining Life: {remaining_life:.1f} years")\n`
-  );
-  const [sandboxStdin, setSandboxStdin] = useState<string>('');
-  const [sandboxOutput, setSandboxOutput] = useState<string[]>([]);
-  const [sandboxRunning, setSandboxRunning] = useState<boolean>(false);
-  const [sandboxExecutionTime, setSandboxExecutionTime] = useState<number | null>(null);
-  const [sandboxExitCode, setSandboxExitCode] = useState<number | null>(null);
-
-  // ─── PRESENTATION DATABASE EXPLORER STATE ───
-  const [dbTables, setDbTables] = useState<string[]>([]);
-  const [dbActiveTable, setDbActiveTable] = useState<string>('equipment');
-  const [dbColumns, setDbColumns] = useState<string[]>([]);
-  const [dbRows, setDbRows] = useState<any[]>([]);
-  const [dbQueryText, setDbQueryText] = useState<string>('SELECT * FROM equipment LIMIT 25;');
-  const [dbAnalytics, setDbAnalytics] = useState<any>(null);
-  const [dbLoading, setDbLoading] = useState<boolean>(false);
-  const [dbError, setDbError] = useState<string>('');
-  const [dbSearchQuery, setDbSearchQuery] = useState<string>('');
-  const [dbSelectedRow, setDbSelectedRow] = useState<any | null>(null);
-
-
   // ─── EMPLOYEES STATE ───
   const [employeeList, setEmployeeList] = useState<any[]>([]);
   const [newEmpName, setNewEmpName] = useState('');
   const [newEmpUsername, setNewEmpUsername] = useState('');
   const [newEmpPassword, setNewEmpPassword] = useState('');
-  const [newEmpDept, setNewEmpDept] = useState('CDU/VDU Operations');
+  const [newEmpDept, setNewEmpDept] = useState('Finance & Treasury');
   const [newEmpRole, setNewEmpRole] = useState('GRADE_1');
   const [empStatusMsg, setEmpStatusMsg] = useState('');
 
   // ─── AUDIT STATE ───
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
-  // ─── REFINERY MACHINERY SIMULATION STATE ───
-  const [machineryList, setMachineryList] = useState<any[]>(DEFAULT_MACHINERY);
-  const [plantStates, setPlantStates] = useState<Record<string, { status: string; rpm: number; pressure_bar?: number; temperature_c?: number }>>({});
-  const [selectedMachineId, setSelectedMachineId] = useState<string>('PUMP_301A');
-  const [machineVoiceCommand, setMachineVoiceCommand] = useState<string>('');
-  const [machineAiLoading, setMachineAiLoading] = useState<boolean>(false);
-  const [isMachineChatOpen, setIsMachineChatOpen] = useState<boolean>(true);
-  const [machineActionBanner, setMachineActionBanner] = useState<{
-    type: 'success' | 'blocked' | 'info';
-    title: string;
-    description: string;
-  } | null>(null);
-  const [machineChatHistory, setMachineChatHistory] = useState<Array<{
-    sender: 'user' | 'ai';
-    text: string;
-    timestamp: string;
-    status?: 'granted' | 'blocked';
-  }>>([
-    {
-      sender: 'ai',
-      text: '🤖 Sovereign SCADA Actuator initialized. Ask me to monitor, throttle, start, or emergency trip refinery machinery. Central Policy Engine validates your clearance grade before any physical actuator responds.',
-      timestamp: new Date().toLocaleTimeString()
-    }
-  ]);
-
-  // ─── ADVANCED MACHINERY FEATURES STATE ───
-  const [activeMachineModal, setActiveMachineModal] = useState<'none' | 'diagnostics' | 'replay' | 'work_order'>('none');
-  const [machineDiagnosticsData, setMachineDiagnosticsData] = useState<any>(null);
-  const [machineReplayData, setMachineReplayData] = useState<any>(null);
-  const [isDiagnosticsLoading, setIsDiagnosticsLoading] = useState<boolean>(false);
-  const [workOrderDescription, setWorkOrderDescription] = useState<string>('');
-  const [workOrderPriority, setWorkOrderPriority] = useState<string>('HIGH');
-  const [workOrderResult, setWorkOrderResult] = useState<any>(null);
-
-  // ─── ARCHITECTURE & WORKFLOW DIAGRAM STATE ───
-  const [architectureView, setArchitectureView] = useState<'system' | 'llm_layers' | 'workflow'>('system');
+  // ─── AGENT & MODEL STATE ───
+  const [routedModelLabel, setRoutedModelLabel] = useState<string>('Organizer-500M → 4 Heavy Workers (70B-80B)');
+  const [chatExecutionMode, setChatExecutionMode] = useState<'POLICY_GUARDED' | 'AUTONOMOUS_FREE'>('AUTONOMOUS_FREE');
+  const [modelBusyWorker, setModelBusyWorker] = useState<string | null>(null);
+  const [modelActionError, setModelActionError] = useState<string | null>(null);
 
   // Settings
   const [maxTokens, setMaxTokens] = useState(2200);
@@ -480,36 +593,98 @@ export default function App() {
     return () => clearTimeout(t);
   }, [messages, isExecuting]);
 
-  // Ping backend
+  // Ping backend & Real-Time Live VRAM/Hardware Telemetry Stream
   useEffect(() => {
+    let active = true;
+    let eventSource: EventSource | null = null;
+    let telemetryInterval: any = null;
+    let statusInterval: any = null;
+
+    const processTelemetry = (data: any) => {
+      if (!active || !data) return;
+      setLiveTelemetry(data);
+      const timeLabel = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+      setTelemetryHistory(prev => {
+        const next = [...prev, {
+          time: timeLabel,
+          vramMb: data.vram_used_mb || 0,
+          gpuUtil: data.gpu_utilization_pct ?? 0,
+        }];
+        return next.slice(-30);
+      });
+    };
+
+    const pollLiveTelemetry = async () => {
+      try {
+        const res = await fetch(`${API}/api/hardware/telemetry/live`);
+        if (res.ok) {
+          const data = await res.json();
+          processTelemetry(data);
+        }
+      } catch {}
+    };
+
     const ping = async () => {
       try {
         const res = await fetch(`${API}/api/system/status`);
-        const data = await res.json();
-        setSystemStatus(data);
-        if (data.active_user) setCurrentUser(data.active_user);
-        setBackendOnline(true);
-      } catch { setBackendOnline(false); setSystemStatus(null); }
+        if (res.ok) {
+          const data = await res.json();
+          if (!active) return;
+          setSystemStatus(data);
+          if (data.telemetry) processTelemetry(data.telemetry);
+          if (data.active_user) setCurrentUser(data.active_user);
+          setBackendOnline(true);
+        } else {
+          if (active) setBackendOnline(false);
+        }
+      } catch {
+        if (active) setBackendOnline(false);
+      }
     };
+
+    // Try EventSource for SSE streaming
+    try {
+      eventSource = new EventSource(`${API}/api/hardware/telemetry/stream`);
+      eventSource.onmessage = (event) => {
+        try {
+          const parsed = JSON.parse(event.data);
+          processTelemetry(parsed);
+        } catch {}
+      };
+      eventSource.onerror = () => {
+        if (eventSource) {
+          eventSource.close();
+          eventSource = null;
+        }
+      };
+    } catch {}
+
     ping();
-    const iv = setInterval(ping, 8000);
-    return () => clearInterval(iv);
+    pollLiveTelemetry();
+    telemetryInterval = setInterval(pollLiveTelemetry, 1000);
+    statusInterval = setInterval(ping, 2500);
+
+    return () => {
+      active = false;
+      if (eventSource) eventSource.close();
+      if (telemetryInterval) clearInterval(telemetryInterval);
+      if (statusInterval) clearInterval(statusInterval);
+    };
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'models') { fetchModels(); fetchMetrics(); }
+    if (activeTab === 'models') {
+      fetchModels();
+      fetchMetrics();
+      const modelsInterval = setInterval(() => {
+        fetchModels();
+        fetchMetrics();
+      }, 2500);
+      return () => clearInterval(modelsInterval);
+    }
     if (activeTab === 'chat') fetchChats();
-    if (activeTab === 'ide') fetchIdeTree();
-    if (activeTab === 'database') { fetchDbSchema(); fetchDbAnalytics(); }
     if (activeTab === 'employees') fetchEmployees();
     if (activeTab === 'audit') fetchAuditLogs();
-    if (activeTab === 'machinery') {
-      fetchMachinery();
-      const machInterval = setInterval(() => {
-        fetchMachinery();
-      }, 2500);
-      return () => clearInterval(machInterval);
-    }
   }, [activeTab]);
 
   // Active Session Token State
@@ -594,7 +769,21 @@ export default function App() {
   const fetchAuditLogs = async () => { try { const r = await fetch(`${API}/api/audit/logs`, { headers: authHeaders() }); const d = await r.json(); setAuditLogs(d.logs || []); } catch { setAuditLogs([]); } };
 
   // ─── MODEL LIFECYCLE & CATALOG ACTIONS ───
+  const refreshModelTelemetry = async () => {
+    await Promise.all([fetchModels(), fetchMetrics()]);
+    try {
+      const [sRes, tRes] = await Promise.all([
+        fetch(`${API}/api/system/status`),
+        fetch(`${API}/api/hardware/telemetry/live`),
+      ]);
+      if (sRes.ok) setSystemStatus(await sRes.json());
+      if (tRes.ok) setLiveTelemetry(await tRes.json());
+    } catch { }
+  };
+
   const handleLoadModel = async (workerType: string) => {
+    setModelBusyWorker(workerType);
+    setModelActionError(null);
     try {
       const r = await fetch(`${API}/api/models/load`, {
         method: 'POST',
@@ -602,15 +791,21 @@ export default function App() {
         body: JSON.stringify({ worker_type: workerType })
       });
       const d = await r.json();
-      if (d.status === 'ok' || r.ok) {
-        setModels(prev => prev.map(m => m.worker_type === workerType ? { ...m, is_loaded: true } : m));
+      if (d.models) setModels(d.models);
+      if (d.status !== 'ok' || !r.ok) {
+        setModelActionError(`Failed to load ${workerType}: ${d.message || 'Insufficient VRAM or Ollama offline'}`);
       }
-    } catch {
-      setModels(prev => prev.map(m => m.worker_type === workerType ? { ...m, is_loaded: true } : m));
+      await refreshModelTelemetry();
+    } catch (err: any) {
+      setModelActionError(`Load request failed for ${workerType}: ${err?.message || 'Backend unreachable'}`);
+    } finally {
+      setModelBusyWorker(null);
     }
   };
 
   const handleUnloadModel = async (workerType: string) => {
+    setModelBusyWorker(workerType);
+    setModelActionError(null);
     try {
       const r = await fetch(`${API}/api/models/unload`, {
         method: 'POST',
@@ -618,11 +813,15 @@ export default function App() {
         body: JSON.stringify({ worker_type: workerType })
       });
       const d = await r.json();
-      if (d.status === 'ok' || r.ok) {
-        setModels(prev => prev.map(m => m.worker_type === workerType ? { ...m, is_loaded: false } : m));
+      if (d.models) setModels(d.models);
+      if (d.status !== 'ok' || !r.ok) {
+        setModelActionError(`Failed to unload ${workerType}: ${d.message || 'Backend error'}`);
       }
-    } catch {
-      setModels(prev => prev.map(m => m.worker_type === workerType ? { ...m, is_loaded: false } : m));
+      await refreshModelTelemetry();
+    } catch (err: any) {
+      setModelActionError(`Unload request failed for ${workerType}: ${err?.message || 'Backend unreachable'}`);
+    } finally {
+      setModelBusyWorker(null);
     }
   };
 
@@ -656,44 +855,44 @@ export default function App() {
     } catch {
       setModelCatalog([
         {
-          model_id: 'deepseek-r1:1.5b',
-          model_name: 'DeepSeek-R1-Distill-Qwen-1.5B',
-          worker_type: 'reasoning',
-          size_gb: 1.1,
-          vram_required_mb: 1850,
-          ram_required_mb: 4096,
-          recommended_tier: '8GB Laptop',
-          description: 'High-speed chain-of-thought distillation for deep logical reasoning & SCADA root-cause.'
+          model_id: 'qwen3-next:80b',
+          model_name: 'Qwen3-Next-80B-A3B-Instruct-Q4_K_M',
+          worker_type: 'general',
+          size_gb: 50.0,
+          vram_required_mb: 50000,
+          ram_required_mb: 65536,
+          recommended_tier: 'NVIDIA GB10 128GB · 256K Ctx',
+          description: 'Qwen3-Next 80B MoE (3B active, hybrid DeltaNet attention) with 256K context & native tools.'
         },
         {
-          model_id: 'qwen2.5-coder:7b',
-          model_name: 'Qwen-2.5-Coder-7B-Instruct',
-          worker_type: 'coder',
-          size_gb: 4.2,
-          vram_required_mb: 3180,
-          ram_required_mb: 6144,
-          recommended_tier: '8GB - 16GB Host',
-          description: 'Industrial Python sandbox syntax generator, Modbus automation, and SQL engineering.'
+          model_id: 'qwen3-coder-next',
+          model_name: 'Qwen3-Coder-Next-80B-A3B-Q4_K_M',
+          worker_type: 'coding',
+          size_gb: 52.0,
+          vram_required_mb: 52000,
+          ram_required_mb: 65536,
+          recommended_tier: 'NVIDIA GB10 128GB · 256K Ctx',
+          description: 'Agentic 80B Qwen3 Coder MoE with 256K context for Python analytics & SQLite financial modeling.'
         },
         {
-          model_id: 'qwen2.5-vl:3b',
-          model_name: 'Qwen2.5-VL-3B-Vision',
+          model_id: 'llama3.3:70b',
+          model_name: 'Llama-3.3-70B-Instruct-Q4_K_M',
+          worker_type: 'document',
+          size_gb: 43.0,
+          vram_required_mb: 43000,
+          ram_required_mb: 65536,
+          recommended_tier: 'NVIDIA GB10 128GB · 128K Ctx',
+          description: 'Meta Llama 3.3 70B 128K-context long-document RAG, NDA & SOC2 compliance specialist.'
+        },
+        {
+          model_id: 'qwen2.5vl:72b',
+          model_name: 'Qwen2.5-VL-72B-Instruct-Q4_K_M',
           worker_type: 'vision',
-          size_gb: 2.3,
-          vram_required_mb: 2450,
-          ram_required_mb: 4096,
-          recommended_tier: '8GB Laptop',
-          description: 'P&ID engineering blueprint symbol OCR & spatial coordinate bounding extraction.'
-        },
-        {
-          model_id: 'llama-3.2:3b',
-          model_name: 'Llama-3.2-3B-Instruct',
-          worker_type: 'general_chat',
-          size_gb: 2.0,
-          vram_required_mb: 2048,
-          ram_required_mb: 4096,
-          recommended_tier: '8GB Laptop',
-          description: 'Multilingual operational chat, PSM report synthesis, and shift log summarization.'
+          size_gb: 48.9,
+          vram_required_mb: 48900,
+          ram_required_mb: 65536,
+          recommended_tier: 'NVIDIA GB10 128GB · 125K Ctx',
+          description: '72B multimodal executive dashboard, financial chart & scanned contract vision engine (125K context).'
         }
       ]);
     } finally {
@@ -748,7 +947,7 @@ export default function App() {
   };
 
   const handleInstallFromCatalog = (item: any) => {
-    const caps = item.capabilities || ['industrial_reasoning', 'offline_task'];
+    const caps = item.capabilities || ['corporate_reasoning', 'offline_task'];
     setModels(prev => {
       if (prev.some(m => m.worker_type === item.worker_type)) return prev;
       return [
@@ -854,42 +1053,34 @@ export default function App() {
     }
   };
 
-  const attachSampleDb = () => {
+  const attachDemoBoardChart = () => {
     setCurrentAttachment({
-      name: 'industrial_demo.db',
-      path: 'data/demo_db/industrial_demo.db',
-      type: 'database',
-    });
-  };
-
-  const attachDemoPidBlueprint = () => {
-    setCurrentAttachment({
-      name: 'pid_crude_cdu301_blueprint.png',
-      path: 'data/demo_showcase/pid_crude_cdu301_blueprint.png',
+      name: 'q4_revenue_org_dashboard.png',
+      path: 'data/demo_showcase/q4_revenue_org_dashboard.png',
       type: 'image',
     });
   };
 
-  const attachDemoNdtSurvey = () => {
+  const attachDemoBudgetCsv = () => {
     setCurrentAttachment({
-      name: 'refinery_corrosion_ndt_survey.csv',
-      path: 'data/demo_showcase/refinery_corrosion_ndt_survey.csv',
+      name: 'q4_enterprise_budget_variance.csv',
+      path: 'data/demo_showcase/q4_enterprise_budget_variance.csv',
       type: 'csv',
     });
   };
 
-  const attachDemoVibrationStream = () => {
+  const attachDemoVendorSla = () => {
     setCurrentAttachment({
-      name: 'pump301a_vibration_accelerometer_stream.csv',
-      path: 'data/demo_showcase/pump301a_vibration_accelerometer_stream.csv',
+      name: 'vendor_security_sla_ledger.csv',
+      path: 'data/demo_showcase/vendor_security_sla_ledger.csv',
       type: 'csv',
     });
   };
 
-  const attachDemoIncidentReport = () => {
+  const attachDemoNdaBrief = () => {
     setCurrentAttachment({
-      name: 'osha_psm_critical_incident_investigation.txt',
-      path: 'data/demo_showcase/osha_psm_critical_incident_investigation.txt',
+      name: 'corporate_nda_compliance_brief.txt',
+      path: 'data/demo_showcase/corporate_nda_compliance_brief.txt',
       type: 'document',
     });
   };
@@ -922,17 +1113,35 @@ export default function App() {
           attachment_path: attachedFile?.path,
           attachment_name: attachedFile?.name,
           attachment_type: attachedFile?.type,
-          user_role: currentUser.role
+          user_role: currentUser.role,
+          execution_mode: chatExecutionMode,
         })
       });
       const d = await r.json();
       if (d.chat_id) setCurrentChatId(d.chat_id);
+      if (d.route_role || d.llm_engine) {
+        const orgTag = d.organizer_model ? 'Organizer-500M → ' : '';
+        setRoutedModelLabel(`${orgTag}${String(d.route_role || 'general').toUpperCase()} · ${d.llm_engine || '80B'}`);
+      }
+
+      const organizerMeta: MessageOrganizerMeta | undefined = (d.organizer_model || d.organizer_message || d.organizer_steps || d.route_role) ? {
+        model: d.organizer_model || 'Organizer-500M-Corporate-v1',
+        message: d.organizer_message,
+        task_type: d.organizer_task_type,
+        route_role: d.route_role,
+        target_model: d.llm_engine,
+        latency_ms: d.organizer_latency_ms,
+        steps: d.organizer_steps || (Array.isArray(d.organizer_plan) ? d.organizer_plan : []),
+        tools: d.organizer_tools,
+      } : undefined;
 
       setMessages(prev => [...prev, {
         id: Math.random().toString(36).substr(2, 9),
         sender: 'assistant',
         text: d.answer || d.error || 'No response.',
-        timestamp: new Date().toLocaleTimeString()
+        timestamp: new Date().toLocaleTimeString(),
+        organizer: organizerMeta,
+        tool_trace: Array.isArray(d.tool_trace) ? d.tool_trace : undefined,
       }]);
       fetchChats();
     } catch (e: any) {
@@ -965,363 +1174,26 @@ export default function App() {
     try {
       const r = await fetch(`${API}/api/chat/history/${chatId}`);
       const d = await r.json();
-      const hist = (d.history || []).map((m: any, i: number) => ({
-        id: `h_${i}`, sender: m.role === 'user' ? 'user' as const : 'assistant' as const, text: m.content, timestamp: m.timestamp || '',
-      }));
+      const hist = (d.history || []).map((m: any, i: number) => {
+        let orgMeta: MessageOrganizerMeta | undefined = undefined;
+        if (m.role === 'assistant' && m.model) {
+          orgMeta = {
+            model: 'Organizer-500M-Corporate-v1',
+            target_model: m.model,
+            route_role: m.model,
+            message: `Dispatched request to local ${m.model} specialist.`,
+          };
+        }
+        return {
+          id: `h_${i}`,
+          sender: m.role === 'user' ? 'user' as const : 'assistant' as const,
+          text: m.content,
+          timestamp: m.timestamp || '',
+          organizer: orgMeta,
+        };
+      });
       setMessages(hist.length > 0 ? hist : [{ id: 'empty', sender: 'system', text: 'No messages in this conversation.', timestamp: '' }]);
     } catch { setMessages([{ id: 'err', sender: 'system', text: 'Could not load chat history.', timestamp: '' }]); }
-  };
-
-  // ─── SOVEREIGN STUDIO (IDE) HELPERS ───
-  const fetchIdeTree = async (customPath?: string) => {
-    try {
-      const targetPath = customPath !== undefined ? customPath : currentWorkspaceFolder;
-      const url = targetPath ? `${API}/api/files/tree?folder_path=${encodeURIComponent(targetPath)}` : `${API}/api/files/tree`;
-      const r = await fetch(url);
-      const d = await r.json();
-      setIdeFileTree(d.tree || []);
-      if (d.root) {
-        setIdeTerminalOutput(prev => [...prev, `[Sovereign Studio] Active Workspace: ${d.root}`]);
-      }
-    } catch { setIdeFileTree([]); }
-  };
-
-  const handleOpenFolder = async () => {
-    try {
-      const el = getElectron();
-      if (el?.openFolder) {
-        const folder = await el.openFolder();
-        if (folder) {
-          setCurrentWorkspaceFolder(folder);
-          fetchIdeTree(folder);
-          setIdeTerminalOutput(prev => [...prev, `[Workspace Opened] ${folder}`]);
-          return;
-        }
-      }
-      // If electronAPI not available or cancelled, open fallback prompt modal
-      setFolderInputModalOpen(true);
-    } catch (e: any) {
-      setFolderInputModalOpen(true);
-    }
-  };
-
-  const handleApplyManualFolder = () => {
-    if (!manualFolderPath.trim()) return;
-    const folder = manualFolderPath.trim().replace(/\\/g, '/');
-    setCurrentWorkspaceFolder(folder);
-    fetchIdeTree(folder);
-    setFolderInputModalOpen(false);
-    setManualFolderPath('');
-    setIdeTerminalOutput(prev => [...prev, `[Workspace Opened] ${folder}`]);
-  };
-
-  const handleResetToDefaultWorkspace = () => {
-    setCurrentWorkspaceFolder(null);
-    fetchIdeTree('');
-    setIdeTerminalOutput(prev => [...prev, `[Workspace Reset to Default Root]`]);
-  };
-
-  const openIdeFile = async (path: string, name: string) => {
-    const existing = ideTabs.find(t => t.path === path);
-    if (existing) {
-      setActiveIdeTabPath(path);
-      return;
-    }
-    try {
-      const r = await fetch(`${API}/api/files/read`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ path })
-      });
-      const d = await r.json();
-      const content = d.content || '';
-      const ext = name.split('.').pop() || '';
-      const lang = ext === 'py' ? 'python' : ext === 'js' || ext === 'ts' || ext === 'jsx' || ext === 'tsx' ? 'javascript' : ext === 'html' ? 'html' : ext === 'css' ? 'css' : ext === 'json' ? 'json' : ext === 'sql' ? 'sql' : 'plaintext';
-      const newTab: IdeTab = { path, name, content, modified: false, language: lang };
-      setIdeTabs(prev => [...prev, newTab]);
-      setActiveIdeTabPath(path);
-      setIdeTerminalOutput(prev => [...prev, `[Sovereign Studio] Opened ${name}`]);
-    } catch (e: any) {
-      setIdeTerminalOutput(prev => [...prev, `[Error opening ${name}]: ${e.message}`]);
-    }
-  };
-
-  const closeIdeTab = (path: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const remaining = ideTabs.filter(t => t.path !== path);
-    if (remaining.length === 0) {
-      setIdeTabs([{ path: 'untitled.py', name: 'untitled.py', content: '# New file\n', modified: false, language: 'python' }]);
-      setActiveIdeTabPath('untitled.py');
-    } else {
-      setIdeTabs(remaining);
-      if (activeIdeTabPath === path) setActiveIdeTabPath(remaining[remaining.length - 1].path);
-    }
-  };
-
-  const saveCurrentIdeFile = async () => {
-    const currentTab = ideTabs.find(t => t.path === activeIdeTabPath);
-    if (!currentTab) return;
-    try {
-      const r = await fetch(`${API}/api/files/write`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ path: currentTab.path, content: currentTab.content })
-      });
-      const d = await r.json();
-      if (!r.ok) {
-        setIdeTerminalOutput(prev => [...prev, `✗ [Save Failed]: ${d.error || 'Permission Denied'}`]);
-        return;
-      }
-      setIdeTabs(prev => prev.map(t => t.path === activeIdeTabPath ? { ...t, modified: false } : t));
-      setIdeTerminalOutput(prev => [...prev, `✓ [Saved] ${currentTab.name} (${currentTab.content.length} bytes)`]);
-    } catch (e: any) {
-      setIdeTerminalOutput(prev => [...prev, `✗ [Save Failed]: ${e.message}`]);
-    }
-  };
-
-  const createIdeFile = async () => {
-    if (!ideNewFileName.trim()) return;
-    const cleanPath = ideNewFileName.trim().replace(/\\/g, '/');
-    try {
-      const r = await fetch(`${API}/api/files/create`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ path: cleanPath, content: `# New file: ${cleanPath}\n` })
-      });
-      if (!r.ok) {
-        const err = await r.json();
-        alert(err.error || 'Failed to create file');
-        return;
-      }
-      setIdeNewFileName('');
-      setIdeShowNewFileInput(false);
-      fetchIdeTree();
-      openIdeFile(cleanPath, cleanPath.split('/').pop() || cleanPath);
-    } catch (e: any) {
-      alert(e.message);
-    }
-  };
-
-  const runIdeCurrent = async () => {
-    const currentTab = ideTabs.find(t => t.path === activeIdeTabPath);
-    if (!currentTab) return;
-    setIdeBottomTab('terminal');
-    setIdeTerminalOutput(prev => [...prev, `$ execute ${currentTab.name}`, 'Dispatching to isolated local sandbox...']);
-    try {
-      const r = await fetch(`${API}/api/sandbox/exec`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ code: currentTab.content, timeout: sandboxTimeout, language: currentTab.language })
-      });
-      const d = await r.json();
-      if (d.stdout) setIdeTerminalOutput(prev => [...prev, d.stdout]);
-      if (d.stderr) setIdeTerminalOutput(prev => [...prev, `stderr: ${d.stderr}`]);
-      setIdeTerminalOutput(prev => [...prev, d.success ? `✓ [Process completed with exit code 0]` : `✗ [Process exit code: ${d.returncode}]`]);
-    } catch (e: any) {
-      setIdeTerminalOutput(prev => [...prev, `Execution Error: ${e.message}`]);
-    }
-  };
-
-  const executeTerminalCommand = async () => {
-    if (!ideTerminalInput.trim() || ideTerminalRunning) return;
-    const cmd = ideTerminalInput.trim();
-    setIdeTerminalInput('');
-    setIdeTerminalRunning(true);
-    setIdeTerminalOutput(prev => [...prev, `$ ${cmd}`]);
-
-    try {
-      const r = await fetch(`${API}/api/terminal/run`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ command: cmd })
-      });
-      const d = await r.json();
-      if (d.stdout) setIdeTerminalOutput(prev => [...prev, d.stdout]);
-      if (d.stderr) setIdeTerminalOutput(prev => [...prev, d.stderr]);
-      setIdeTerminalOutput(prev => [...prev, `[Exit Code: ${d.returncode}]`]);
-    } catch (e: any) {
-      setIdeTerminalOutput(prev => [...prev, `Terminal Error: ${e.message}`]);
-    } finally {
-      setIdeTerminalRunning(false);
-    }
-  };
-
-  const handleIdeAgentSend = async () => {
-    if (!ideAgentPrompt.trim() || ideAgentBusy) return;
-    const promptText = ideAgentPrompt;
-    setIdeAgentPrompt('');
-    setIdeAgentBusy(true);
-    setIdeAgentMessages(prev => [...prev, { role: 'user', text: promptText, time: new Date().toLocaleTimeString() }]);
-
-    const currentTab = ideTabs.find(t => t.path === activeIdeTabPath);
-    const contextualPrompt = `You are the Sovereign Studio Copilot pair-programmer in the IDE.\nActive File: ${currentTab?.name || 'unknown'}\nCode Context:\n\`\`\`${currentTab?.language || 'python'}\n${(currentTab?.content || '').slice(0, 3000)}\n\`\`\`\n\nUser Instruction: ${promptText}\n\nProvide direct, actionable code recommendations, explanations, or refactored functions.`;
-
-    try {
-      const r = await fetch(`${API}/api/chat`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ message: contextualPrompt, user_role: currentUser.role })
-      });
-      const d = await r.json();
-      setIdeAgentMessages(prev => [...prev, {
-        role: 'agent',
-        text: d.answer || 'Response completed.',
-        time: new Date().toLocaleTimeString()
-      }]);
-    } catch (e: any) {
-      setIdeAgentMessages(prev => [...prev, {
-        role: 'agent',
-        text: `Error connecting to local agent: ${e.message}`,
-        time: new Date().toLocaleTimeString()
-      }]);
-    } finally {
-      setIdeAgentBusy(false);
-    }
-  };
-
-  // ─── PROGRAMMIZ-STYLE SANDBOX COMPILER HELPERS ───
-  const runProgrammizCompiler = async () => {
-    setSandboxRunning(true);
-    const startTime = performance.now();
-    setSandboxOutput(prev => [...prev, `▶ Compiling & Executing ${sandboxLanguage.toUpperCase()}...`]);
-    try {
-      const r = await fetch(`${API}/api/sandbox/exec`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          code: sandboxCode,
-          language: sandboxLanguage,
-          timeout: sandboxTimeout,
-          stdin: sandboxStdin
-        })
-      });
-      const d = await r.json();
-      const elapsed = Math.round(performance.now() - startTime);
-      setSandboxExecutionTime(elapsed);
-      setSandboxExitCode(d.returncode !== undefined ? d.returncode : (d.success ? 0 : 1));
-
-      if (d.stdout) setSandboxOutput(prev => [...prev, d.stdout]);
-      if (d.stderr) setSandboxOutput(prev => [...prev, `[stderr]\n${d.stderr}`]);
-      setSandboxOutput(prev => [...prev, d.success ? `✓ Execution finished in ${elapsed}ms (exit code 0)` : `✗ Process terminated with exit code ${d.returncode}`]);
-    } catch (e: any) {
-      setSandboxOutput(prev => [...prev, `Sandbox execution error: ${e.message}`]);
-      setSandboxExitCode(1);
-    } finally {
-      setSandboxRunning(false);
-    }
-  };
-
-  const loadSandboxTemplate = (lang: string) => {
-    setSandboxLanguage(lang);
-    if (lang === 'python') {
-      setSandboxCode(`# Python 3 Industrial Compiler\ndef calculate_equipment_stress(pressure_bar, diameter_mm, thickness_mm):\n    # Hoop stress calculation: sigma = (P * D) / (2 * t)\n    stress = (pressure_bar * 0.1 * diameter_mm) / (2 * thickness_mm)\n    return stress\n\nstress = calculate_equipment_stress(pressure_bar=35.0, diameter_mm=1200, thickness_mm=14.5)\nprint(f"Calculated Circumferential Hoop Stress: {stress:.2f} MPa")\nprint("API 510 Integrity Assessment: PASS [Safe Operating Margin: +38%]")\n`);
-    } else if (lang === 'sql') {
-      setSandboxCode(`-- SQLite Presentation Database Query\nSELECT tag, equipment_type, unit, status, design_pressure, last_inspection_date\nFROM equipment\nWHERE status = 'OPERATIONAL'\nORDER BY design_pressure DESC\nLIMIT 10;\n`);
-    } else if (lang === 'javascript') {
-      setSandboxCode(`// Modern Node.js Execution Sandbox\nconst sensorReadings = [142.3, 144.1, 145.8, 143.2, 146.0];\nconst avg = sensorReadings.reduce((a, b) => a + b, 0) / sensorReadings.length;\nconsole.log(\`[Telemetry Engine] Stream Samples Processed: \${sensorReadings.length}\`);\nconsole.log(\`[Telemetry Engine] Average Reactor Core Temp: \${avg.toFixed(2)} °C\`);\nconsole.log(\`[Telemetry Engine] Status: NORMAL OPERATIONAL RANGE\`);\n`);
-    } else if (lang === 'typescript') {
-      setSandboxCode(`// TypeScript Industrial Type Safe Engine\ninterface TelemetryPoint {\n  sensorId: string;\n  pressureBar: number;\n  tempC: number;\n  safe: boolean;\n}\n\nconst data: TelemetryPoint = {\n  sensorId: "PT-104-ALPHA",\n  pressureBar: 34.2,\n  tempC: 178.5,\n  safe: true\n};\n\nconsole.log(\`Telemetry verified for \${data.sensorId}: Pressure=\${data.pressureBar} bar, Temp=\${data.tempC} C (Safe: \${data.safe})\`);\n`);
-    } else if (lang === 'c') {
-      setSandboxCode(`/* C Industrial Compute Kernel */\n#include <stdio.h>\n\nint main() {\n    double actual_thickness = 14.50; // mm\n    double min_thickness = 8.00;    // mm\n    double corrosion_rate = 0.22;   // mm/year\n    \n    double remaining_life = (actual_thickness - min_thickness) / corrosion_rate;\n    printf("=========================================\\n");\n    printf(" INDUSTRIAL SAFETY KERNEL (C99)\\n");\n    printf(" Remaining Service Life: %.2f years\\n", remaining_life);\n    printf(" Re-inspection Interval: %.2f years\\n", remaining_life / 2.0);\n    printf("=========================================\\n");\n    return 0;\n}\n`);
-    } else if (lang === 'cpp') {
-      setSandboxCode(`// C++ Industrial Safety & Reliability Engine\n#include <iostream>\n#include <vector>\n#include <numeric>\n\nint main() {\n    std::vector<double> vibrations = { 1.2, 1.4, 1.1, 1.3, 1.5 };\n    double sum = std::accumulate(vibrations.begin(), vibrations.end(), 0.0);\n    double mean = sum / vibrations.size();\n    \n    std::cout << ">>> Industrial Pump Vibration Analysis (C++) <<<" << std::endl;\n    std::cout << "Mean Vibration Amplitude: " << mean << " mm/s RMS" << std::endl;\n    std::cout << "ISO 10816-3 Evaluation: Class I/II Rigid (SATISFACTORY)" << std::endl;\n    return 0;\n}\n`);
-    } else if (lang === 'bash') {
-      setSandboxCode(`# Shell / PowerShell Industrial Automation Script\necho "=== SOVEREIGN WORKBENCH SCRIPT RUNNER ==="\necho "Runtime Environment: Local Air-Gapped Kernel"\necho "Date & Time: $(date 2>/dev/null || Get-Date)"\necho "Active User Context: Validated"\necho "Workspace Verification: Complete"\n`);
-    } else if (lang === 'html') {
-      setSandboxCode(`<!DOCTYPE html>\n<html>\n<head>\n  <meta charset="utf-8">\n  <title>Refinery Telemetry Widget</title>\n  <style>\n    body { font-family: -apple-system, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; }\n    .card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; }\n    .val { font-size: 32px; font-weight: bold; color: #38bdf8; }\n    .badge { background: #10b981; color: white; padding: 4px 8px; border-radius: 6px; font-size: 11px; }\n  </style>\n</head>\n<body>\n  <div class="card">\n    <div style="display:flex; justify-content:space-between; align-items:center;">\n      <h3>Crude Distillation Unit (CDU-1)</h3>\n      <span class="badge">NORMAL</span>\n    </div>\n    <div class="val">142.8 °C</div>\n    <p style="color:#94a3b8; font-size:12px;">Top Column Pressure: 2.14 bar | Flow: 450 m³/h</p>\n  </div>\n</body>\n</html>\n`);
-    }
-  };
-
-  // ─── PRESENTATION DATABASE HELPERS ───
-  const fetchDbSchema = async () => {
-    setDbLoading(true);
-    setDbError('');
-    try {
-      const r = await fetch(`${API}/api/db/demo/schema`);
-      const d = await r.json();
-      setDbTables(d.tables || []);
-      if (d.tables?.length > 0 && !dbActiveTable) {
-        setDbActiveTable(d.tables[0]);
-      }
-      queryTable(dbActiveTable || d.tables[0]);
-    } catch (e: any) {
-      setDbError(e.message);
-    } finally {
-      setDbLoading(false);
-    }
-  };
-
-  const fetchDbAnalytics = async () => {
-    try {
-      const r = await fetch(`${API}/api/db/demo/analytics`);
-      const d = await r.json();
-      setDbAnalytics(d);
-    } catch { }
-  };
-
-  const queryTable = async (tableName: string) => {
-    setDbActiveTable(tableName);
-    const sql = `SELECT * FROM ${tableName} LIMIT 25;`;
-    setDbQueryText(sql);
-    executeCustomQuery(sql);
-  };
-
-  const executeCustomQuery = async (customSql?: string) => {
-    const q = customSql || dbQueryText;
-    setDbLoading(true);
-    setDbError('');
-    try {
-      const r = await fetch(`${API}/api/db/demo/query`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ query: q })
-      });
-      const d = await r.json();
-      if (!r.ok) {
-        setDbError(d.error || 'Query failed');
-        setDbColumns([]);
-        setDbRows([]);
-      } else {
-        setDbColumns(d.columns || []);
-        setDbRows(d.rows || []);
-      }
-    } catch (e: any) {
-      setDbError(e.message);
-    } finally {
-      setDbLoading(false);
-    }
-  };
-
-  const exportDbToCsv = () => {
-    if (!dbRows || dbRows.length === 0 || !dbColumns || dbColumns.length === 0) return;
-    const header = dbColumns.join(',');
-    const rows = dbRows.map(row =>
-      dbColumns.map(col => {
-        const val = row[col];
-        if (val === null || val === undefined) return '""';
-        const str = String(val).replace(/"/g, '""');
-        return `"${str}"`;
-      }).join(',')
-    );
-    const csvContent = 'data:text/csv;charset=utf-8,' + [header, ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `${dbActiveTable || 'query_export'}_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const exportDbToJson = () => {
-    if (!dbRows || dbRows.length === 0) return;
-    const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(JSON.stringify(dbRows, null, 2))}`;
-    const link = document.createElement('a');
-    link.setAttribute('href', jsonString);
-    link.setAttribute('download', `${dbActiveTable || 'query_export'}_${new Date().toISOString().slice(0, 10)}.json`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   };
 
   // ─── EMPLOYEE REGISTRATION ───
@@ -1358,166 +1230,10 @@ export default function App() {
     }
   };
 
-  // ─── REFINERY MACHINERY SIMULATION ACTIONS ───
-  const fetchMachinery = async () => {
-    try {
-      const r = await fetch(`${API}/api/machinery/status`, {
-        headers: authHeaders()
-      });
-      if (r.ok) {
-        const d = await r.json();
-        if (d.machinery && d.machinery.length > 0) {
-          setMachineryList(d.machinery);
-        }
-        if (d.plant_states) {
-          setPlantStates(d.plant_states);
-        }
-      }
-    } catch {}
-  };
-
-  const handleMachineControl = async (machineId: string, action: string, cmdText?: string, params?: Record<string, any>) => {
-    setMachineAiLoading(true);
-    setMachineActionBanner(null);
-    const userPrompt = cmdText || `Command: ${action} machine ${machineId}`;
-    const timestamp = new Date().toLocaleTimeString();
-
-    // Append user command into machine chat stream
-    setMachineChatHistory(prev => [
-      ...prev,
-      { sender: 'user', text: userPrompt, timestamp }
-    ]);
-
-    // Local state fallback calculation
-    const updateLocalMachine = () => {
-      setMachineryList(prev => prev.map(m => {
-        if (m.id !== machineId) return m;
-        let newStatus = m.status;
-        let newRpm = m.rpm;
-        let newTemp = m.temperature_c;
-        if (action === 'STOP' || action === 'EMERGENCY_SHUTDOWN') {
-          newStatus = 'STOPPED';
-          newRpm = 0;
-          newTemp = Math.max(32, Math.round(m.temperature_c * 0.8));
-        } else if (action === 'START') {
-          newStatus = 'RUNNING';
-          newRpm = m.id.includes('COMPRESSOR') ? 11400 : 2950;
-        } else if (action === 'THROTTLE') {
-          newStatus = 'THROTTLED';
-          newRpm = Math.max(600, Math.round(m.rpm * 0.7));
-          newTemp = Math.max(38, Math.round(m.temperature_c * 0.9));
-        } else if (action === 'BOOST') {
-          newStatus = 'RUNNING';
-          newRpm = Math.min(14000, Math.round(m.rpm * 1.2));
-          newTemp = Math.round(m.temperature_c * 1.08);
-        } else if (action === 'PURGE_VALVE') {
-          m.pressure_bar = Math.max(1.2, Math.round(m.pressure_bar * 0.3));
-        }
-        return { ...m, status: newStatus, rpm: newRpm, temperature_c: newTemp };
-      }));
-    };
-
-    try {
-      const r = await fetch(`${API}/api/machinery/control`, {
-        method: 'POST',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          machine_id: machineId,
-          action: action,
-          command_text: userPrompt,
-          parameters: params
-        })
-      });
-      const d = await r.json();
-      if (r.ok && d.success) {
-        const msg = d.message || `Machine ${machineId} transitioned to ${action} status. SCADA relay tripped.`;
-        setMachineActionBanner({
-          type: 'success',
-          title: 'Central Policy Engine: GRANTED',
-          description: msg
-        });
-        setMachineChatHistory(prev => [
-          ...prev,
-          { sender: 'ai', text: `✓ GRANTED: ${msg}`, timestamp: new Date().toLocaleTimeString(), status: 'granted' }
-        ]);
-        fetchMachinery();
-      } else {
-        const errMsg = d.message || d.reason || 'Insufficient role clearance for machine override.';
-        setMachineActionBanner({
-          type: 'blocked',
-          title: 'Central Policy Engine: BLOCKED (Default-Deny)',
-          description: errMsg
-        });
-        setMachineChatHistory(prev => [
-          ...prev,
-          { sender: 'ai', text: `⚠️ BLOCKED (Fail-Closed): ${errMsg}`, timestamp: new Date().toLocaleTimeString(), status: 'blocked' }
-        ]);
-      }
-    } catch {
-      // Offline simulation fallback
-      updateLocalMachine();
-      setMachineActionBanner({
-        type: 'success',
-        title: 'Offline Simulator: EXECUTED',
-        description: `Local actuation simulation: Machine ${machineId} ${action} performed.`
-      });
-      setMachineChatHistory(prev => [
-        ...prev,
-        { sender: 'ai', text: `✓ Local Actuation: ${machineId} ${action} updated.`, timestamp: new Date().toLocaleTimeString(), status: 'granted' }
-      ]);
-    } finally {
-      setMachineAiLoading(false);
-    }
-  };
-
-  const handleVoiceAiCommand = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!machineVoiceCommand.trim()) return;
-    const text = machineVoiceCommand.toLowerCase();
-
-    // Determine target machine
-    let targetId = selectedMachineId;
-    if (text.includes('tank') || text.includes('tk-101') || text.includes('buffer')) targetId = 'TANK_101';
-    else if (text.includes('pump b') || text.includes('drainage') || text.includes('skid') || text.includes('301b')) targetId = 'PUMP_301B';
-    else if (text.includes('pump') || text.includes('301') || text.includes('cdu-301a')) targetId = 'PUMP_301A';
-    else if (text.includes('blower') || text.includes('furnace') || text.includes('401') || text.includes('f-101')) targetId = 'FURNACE_BLOWER_401';
-    else if (text.includes('compressor') || text.includes('h2') || text.includes('102') || text.includes('hcu')) targetId = 'COMPRESSOR_102';
-    else if (text.includes('vessel') || text.includes('separator') || text.includes('201') || text.includes('drum')) targetId = 'VESSEL_201';
-    else if (text.includes('turbine') || text.includes('fcc') || text.includes('205') || text.includes('expander')) targetId = 'EXPANDER_TURBINE_205';
-    else if (text.includes('conveyor') || text.includes('coke') || text.includes('sulfur') || text.includes('belt')) targetId = 'CONVEYOR_101';
-
-    // Determine action & parameters
-    let action = 'STOP';
-    let params: Record<string, any> | undefined = undefined;
-
-    if (text.includes('emergency') || text.includes('shutdown') || text.includes('trip') || text.includes('esd') || text.includes('khatra')) {
-      action = 'EMERGENCY_SHUTDOWN';
-    } else if (text.includes('purge') || text.includes('relief') || text.includes('depressurize') || text.includes('valve') || text.includes('pressure relief') || text.includes('hawa nikal')) {
-      action = 'PURGE_VALVE';
-    } else if (text.includes('lube') || text.includes('lubricat') || text.includes('oil') || text.includes('tel')) {
-      action = 'LUBE_CIRCULATE';
-    } else if (text.includes('cool') || text.includes('cooling') || text.includes('flush') || text.includes('water') || text.includes('thanda')) {
-      action = 'COOLING_FLUSH';
-    } else if (text.includes('boost') || text.includes('badhao') || text.includes('increase') || text.includes('tez') || text.includes('speed up') || text.includes('accelerate') || text.includes('overdrive') || text.includes('badao')) {
-      action = 'BOOST';
-    } else if (text.includes('stop') || text.includes('halt') || text.includes('ruk') || text.includes('roko') || text.includes('band') || text.includes('pause') || text.includes('off') || text.includes('thapp')) {
-      action = 'STOP';
-    } else if (text.includes('start') || text.includes('resume') || text.includes('chalu') || text.includes('chalao') || text.includes('run') || text.includes('on') || text.includes('activate')) {
-      action = 'START';
-    } else if (text.includes('throttle') || text.includes('slow') || text.includes('dheere') || text.includes('kam') || text.includes('decelerate') || text.includes('ghatao')) {
-      action = 'THROTTLE';
-    }
-
-    handleMachineControl(targetId, action, machineVoiceCommand, params);
-    setMachineVoiceCommand('');
-  };
-
   const navItems = [
     { key: 'home', icon: Compass, label: 'Overview' },
     { key: 'chat', icon: MessageSquare, label: 'Chat' },
-    { key: 'machinery', icon: Gauge, label: 'Machinery' },
-    { key: 'ide', icon: Code2, label: 'Studio' },
-    { key: 'database', icon: Table, label: 'Database' },
+    { key: 'workspace', icon: Briefcase, label: 'Mail & Tools' },
     { key: 'employees', icon: Users, label: 'RBAC' },
     { key: 'audit', icon: ClipboardList, label: 'Audit' },
     { key: 'models', icon: Database, label: 'Models' },
@@ -1551,7 +1267,7 @@ export default function App() {
               <span className="font-mono text-2xl font-black leading-none">⚡</span>
             </div>
             <h1 className="font-mono text-2xl font-black text-black uppercase tracking-wider">SOVEREIGN.AI</h1>
-            <p className="text-xs font-mono text-slate-600 mt-1 uppercase">Air-Gapped Industrial Workbench</p>
+            <p className="text-xs font-mono text-slate-600 mt-1 uppercase">Air-Gapped Corporate Workbench</p>
           </div>
 
           {loginError && (
@@ -1571,7 +1287,7 @@ export default function App() {
                 type="text"
                 value={loginUsername}
                 onChange={(e) => setLoginUsername(e.target.value)}
-                placeholder="admin, engineer_202, operator_101"
+                placeholder="admin, manager_202, analyst_101"
                 className="w-full px-3.5 py-2.5 bg-white border-2 border-black text-xs text-black outline-none font-mono font-bold shadow-[3px_3px_0px_#000000] focus:bg-[#ffe600]/20 transition-all"
                 required
               />
@@ -1626,18 +1342,18 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => handleQuickDemoLogin('engineer_202', 'demo123')}
+                onClick={() => handleQuickDemoLogin('manager_202', 'demo123')}
                 className="p-2 bg-white hover:bg-[#00f0ff] text-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 text-center transition-all cursor-pointer"
               >
-                <div className="text-[10px] font-black uppercase">Engineer</div>
+                <div className="text-[10px] font-black uppercase">Manager</div>
                 <div className="text-[9px] text-slate-600 font-mono font-bold">demo123</div>
               </button>
               <button
                 type="button"
-                onClick={() => handleQuickDemoLogin('operator_101', 'demo123')}
+                onClick={() => handleQuickDemoLogin('analyst_101', 'demo123')}
                 className="p-2 bg-white hover:bg-[#00e676] text-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 text-center transition-all cursor-pointer"
               >
-                <div className="text-[10px] font-black uppercase">Operator</div>
+                <div className="text-[10px] font-black uppercase">Analyst</div>
                 <div className="text-[9px] text-slate-600 font-mono font-bold">demo123</div>
               </button>
             </div>
@@ -1738,6 +1454,57 @@ export default function App() {
           </div>
 
           <div className="flex items-center space-x-3" style={{ WebkitAppRegion: 'no-drag' } as any}>
+            {/* Live Telemetry Ticker HUD */}
+            <div
+              onClick={() => setIsTelemetryModalOpen(true)}
+              className="flex items-center space-x-2 px-2.5 py-1 bg-white hover:bg-[#ffe600] border-2 border-black shadow-[2px_2px_0px_#000000] cursor-pointer transition-all active:translate-x-0.5 active:translate-y-0.5"
+              title="Click to open Live VRAM Telemetry & GPU Diagnostics"
+              style={{ WebkitAppRegion: 'no-drag' } as any}
+            >
+              <div className="flex items-center space-x-1.5">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00e676] opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00e676]"></span>
+                </span>
+                <span className="text-[10px] font-black font-mono text-black uppercase">LIVE VRAM</span>
+              </div>
+
+              <div className="h-3 w-px bg-black" />
+
+              <div className="flex items-center space-x-1.5 font-mono text-[10px] font-black text-black">
+                <span>{(currentLiveVramUsed / 1024).toFixed(1)} / {(currentLiveVramTotal / 1024).toFixed(1)} GB</span>
+                <div className="w-12 bg-slate-200 h-2 border border-black overflow-hidden hidden sm:block">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      currentLiveVramPct > 90 ? 'bg-[#ff3366]' : currentLiveVramPct > 75 ? 'bg-[#ffe600]' : 'bg-[#00e676]'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(3, currentLiveVramPct))}%` }}
+                  />
+                </div>
+                <span className="text-[9px] text-slate-600 hidden sm:inline">({currentLiveVramPct}%)</span>
+              </div>
+
+              {liveTelemetry?.gpu_temp_c !== null && liveTelemetry?.gpu_temp_c !== undefined && (
+                <>
+                  <div className="h-3 w-px bg-black hidden md:block" />
+                  <div className="hidden md:flex items-center space-x-1 font-mono text-[10px] font-bold text-black">
+                    <Cpu className="w-3 h-3 text-black" />
+                    <span>{liveTelemetry.gpu_utilization_pct ?? 0}%</span>
+                    <span className="text-slate-400">·</span>
+                    <span className={(liveTelemetry.gpu_temp_c ?? 0) > 75 ? 'text-[#ff3366]' : 'text-black'}>
+                      {liveTelemetry.gpu_temp_c}°C
+                    </span>
+                    {liveTelemetry.power_draw_w && (
+                      <>
+                        <span className="text-slate-400">·</span>
+                        <span>{Math.round(liveTelemetry.power_draw_w)}W</span>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
             {backendOnline ? (
               <span className="flex items-center space-x-1.5 text-black text-[10px] font-black font-mono bg-[#00e676] px-2.5 py-1 border border-black shadow-[2px_2px_0px_#000000] uppercase">
                 <Wifi className="w-3 h-3 text-black" />
@@ -1786,12 +1553,12 @@ export default function App() {
                       <span className="font-mono text-3xl sm:text-4xl font-black text-black uppercase tracking-tight pr-1">
                         SOVEREIGN.AI
                       </span>
-                      <span className="text-lg font-mono font-bold text-slate-700">Industrial Workbench</span>
+                      <span className="text-lg font-mono font-bold text-slate-700">Corporate Workbench</span>
                     </h1>
                   </div>
 
                   <p className="text-xs sm:text-sm text-slate-600 font-mono leading-relaxed max-w-xl">
-                    On-premise agentic AI for refinery SCADA operations, multimodal diagnostics, and deterministic safety interlocks.
+                    On-premise agentic AI for corporate mail, calendar orchestration, financial compliance, and deterministic zero-egress governance.
                   </p>
 
                   <div className="pt-2 flex flex-wrap items-center gap-3">
@@ -1803,31 +1570,47 @@ export default function App() {
                       <span>CHAT</span>
                     </button>
                     <button
-                      onClick={() => { setActiveTab('chat'); attachSampleDb(); }}
-                      className="px-4 py-2 bg-white hover:bg-[#00f0ff] text-black text-xs font-black font-mono uppercase tracking-wider flex items-center space-x-2 border-2 border-black shadow-[3px_3px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
+                      onClick={() => setActiveTab('workspace')}
+                      className="px-4 py-2 bg-[#ffe600] hover:bg-black text-black hover:text-[#ffe600] text-xs font-black font-mono uppercase tracking-wider flex items-center space-x-2 border-2 border-black shadow-[3px_3px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
                     >
-                      <Database className="w-4 h-4" />
-                      <span>ATTACH DB</span>
+                      <Briefcase className="w-4 h-4" />
+                      <span>MAIL & TOOLS</span>
                     </button>
                     <button
-                      onClick={() => setActiveTab('ide')}
+                      onClick={() => setActiveTab('models')}
+                      className="px-4 py-2 bg-white hover:bg-[#ffe600] text-black text-xs font-black font-mono uppercase tracking-wider flex items-center space-x-2 border-2 border-black shadow-[3px_3px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
+                    >
+                      <Database className="w-4 h-4" />
+                      <span>MODELS</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('employees')}
                       className="px-4 py-2 bg-white hover:bg-[#00e676] text-black text-xs font-black font-mono uppercase tracking-wider flex items-center space-x-2 border-2 border-black shadow-[3px_3px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
                     >
-                      <Code2 className="w-4 h-4" />
-                      <span>STUDIO</span>
+                      <Users className="w-4 h-4" />
+                      <span>RBAC</span>
+                    </button>
+                    <button
+                      onClick={() => setActiveTab('audit')}
+                      className="px-4 py-2 bg-white hover:bg-[#00f0ff] text-black text-xs font-black font-mono uppercase tracking-wider flex items-center space-x-2 border-2 border-black shadow-[3px_3px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer"
+                    >
+                      <ClipboardList className="w-4 h-4" />
+                      <span>AUDIT</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Right Status Badge */}
                 <div className="shrink-0">
-                  <div className="p-4 bg-[#00e676] border-2 border-black shadow-[4px_4px_0px_#000000] min-w-[170px]">
+                  <div className="p-4 bg-[#00e676] border-2 border-black shadow-[4px_4px_0px_#000000] min-w-[190px]">
                     <div className="flex items-center space-x-2 text-[10px] font-black text-black font-mono uppercase tracking-wider mb-1">
                       <div className="w-2.5 h-2.5 bg-black" />
                       <span>AIR-GAPPED NODE</span>
                     </div>
-                    <div className="text-base font-black font-mono text-black uppercase">100% LOCAL GPU</div>
-                    <div className="text-[10px] font-mono font-bold text-black uppercase">ZERO CLOUD EGRESS</div>
+                    <div className="text-sm font-black font-mono text-black uppercase truncate max-w-[210px]" title={systemStatus?.hardware?.device_name || 'NVIDIA GB10'}>
+                      {systemStatus?.hardware?.device_name || 'NVIDIA GB10'}
+                    </div>
+                    <div className="text-[10px] font-mono font-bold text-black uppercase">100% LOCAL GPU • ZERO EGRESS</div>
                   </div>
                 </div>
               </div>
@@ -1844,20 +1627,41 @@ export default function App() {
                 <div className="text-[11px] font-mono text-slate-600 mt-0.5 truncate">{currentUser.username}</div>
               </div>
 
-              <div className="bg-white p-4 border-[2.5px] border-black shadow-[4px_4px_0px_#000000]">
+              <div
+                onClick={() => setIsTelemetryModalOpen(true)}
+                className="bg-white p-4 border-[2.5px] border-black shadow-[4px_4px_0px_#000000] cursor-pointer hover:translate-x-[-1px] hover:translate-y-[-1px] hover:shadow-[6px_6px_0px_#000000] transition-all group"
+                title="Click for Real-Time Oscilloscope & Diagnostics"
+              >
                 <div className="text-[10px] font-black font-mono text-black uppercase tracking-wider mb-1 flex items-center justify-between">
-                  <span>VRAM</span>
+                  <span className="flex items-center space-x-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#00e676] animate-pulse" />
+                    <span>LIVE VRAM TRACKER</span>
+                  </span>
                   <HardDrive className="w-3.5 h-3.5 text-black" />
                 </div>
                 <div className="text-xl font-black text-black font-mono">
-                  {((systemStatus?.vram_used_mb || 1200) / 1024).toFixed(1)} <span className="text-xs text-slate-600 font-normal">/ {((systemStatus?.vram_budget_mb || 7168) / 1024).toFixed(1)} GB</span>
+                  {(currentLiveVramUsed / 1024).toFixed(1)}{' '}
+                  <span className="text-xs text-slate-600 font-normal">
+                    / {(currentLiveVramTotal / 1024).toFixed(1)} GB
+                  </span>
                 </div>
-                <div className="w-full bg-slate-200 h-2 mt-2 border border-black">
-                  <div className="bg-black h-full transition-all" style={{ width: `${Math.min(100, ((systemStatus?.vram_used_mb || 1200) / (systemStatus?.vram_budget_mb || 7168)) * 100)}%` }} />
+                <div className="w-full bg-slate-200 h-2 mt-2 border border-black overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      currentLiveVramPct > 90 ? 'bg-[#ff3366]' : currentLiveVramPct > 75 ? 'bg-[#ffe600]' : 'bg-[#00e676]'
+                    }`}
+                    style={{
+                      width: `${Math.min(100, Math.max(3, currentLiveVramPct))}%`,
+                    }}
+                  />
                 </div>
                 <div className="mt-2 flex items-center justify-between text-[9px] font-mono text-black">
-                  <span className="font-bold">CUDA 12.4</span>
-                  <span className="bg-[#ffe600] px-1 border border-black font-black">LOCAL</span>
+                  <span className="font-bold truncate max-w-[120px]" title={systemStatus?.hardware?.device_name || 'NVIDIA GB10'}>
+                    {currentGpuUtil}% GPU · {currentGpuTemp}°C
+                  </span>
+                  <span className="bg-[#00e676] text-black px-1.5 py-0.2 border border-black font-black">
+                    {currentLiveVramPct}% LIVE
+                  </span>
                 </div>
               </div>
 
@@ -1883,52 +1687,52 @@ export default function App() {
             {/* Showcase Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div
-                onClick={() => { setActiveTab('chat'); attachSampleDb(); }}
+                onClick={() => setActiveTab('models')}
                 className="bg-white p-5 border-[2.5px] border-black shadow-[5px_5px_0px_#000000] hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[7px_7px_0px_#000000] transition-all cursor-pointer group"
               >
                 <div className="w-11 h-11 bg-[#ffe600] border-2 border-black text-black flex items-center justify-center mb-3.5 shadow-[2px_2px_0px_#000000]">
                   <Database className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-black text-black mb-1 font-mono uppercase">REFINERY DATABASE</h3>
+                <h3 className="text-sm font-black text-black mb-1 font-mono uppercase">SPECIALIST MODELS & VRAM</h3>
                 <p className="text-xs text-slate-600 font-mono leading-relaxed">
-                  Inspect equipment records, wall thickness, and corrosion rates.
+                  Manage heavy 70B–80B models, dynamic VRAM swapping, and live residency.
                 </p>
                 <div className="mt-3.5 pt-3 border-t-2 border-black flex items-center text-xs font-black font-mono text-black space-x-1 uppercase group-hover:translate-x-1 transition-transform">
-                  <span>OPEN DATABASE</span>
+                  <span>OPEN MODELS</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </div>
               </div>
 
               <div
-                onClick={() => { setActiveTab('chat'); attachDemoPidBlueprint(); }}
+                onClick={() => setActiveTab('workspace')}
                 className="bg-white p-5 border-[2.5px] border-black shadow-[5px_5px_0px_#000000] hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[7px_7px_0px_#000000] transition-all cursor-pointer group"
               >
                 <div className="w-11 h-11 bg-[#00f0ff] border-2 border-black text-black flex items-center justify-center mb-3.5 shadow-[2px_2px_0px_#000000]">
-                  <Image className="w-5 h-5" />
+                  <Mail className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-black text-black mb-1 font-mono uppercase">P&ID BLUEPRINTS</h3>
+                <h3 className="text-sm font-black text-black mb-1 font-mono uppercase">MAIL, CALENDAR & AGENTIC TOOLS</h3>
                 <p className="text-xs text-slate-600 font-mono leading-relaxed">
-                  Multimodal vision tag extraction and defect detection.
+                  Scratch-built RFC-5322 Corporate Mail, conflict-free meeting scheduler, tasks & DLP guardrails.
                 </p>
                 <div className="mt-3.5 pt-3 border-t-2 border-black flex items-center text-xs font-black font-mono text-black space-x-1 uppercase group-hover:translate-x-1 transition-transform">
-                  <span>INSPECT BLUEPRINT</span>
+                  <span>OPEN WORKSPACE</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </div>
               </div>
 
               <div
-                onClick={() => setActiveTab('machinery')}
+                onClick={() => setActiveTab('audit')}
                 className="bg-white p-5 border-[2.5px] border-black shadow-[5px_5px_0px_#000000] hover:translate-x-[-2px] hover:translate-y-[-2px] hover:shadow-[7px_7px_0px_#000000] transition-all cursor-pointer group"
               >
                 <div className="w-11 h-11 bg-[#00e676] border-2 border-black text-black flex items-center justify-center mb-3.5 shadow-[2px_2px_0px_#000000]">
-                  <Gauge className="w-5 h-5" />
+                  <ClipboardList className="w-5 h-5" />
                 </div>
-                <h3 className="text-sm font-black text-black mb-1 font-mono uppercase">3D DIGITAL TWIN</h3>
+                <h3 className="text-sm font-black text-black mb-1 font-mono uppercase">IMMUTABLE AUDIT LEDGER</h3>
                 <p className="text-xs text-slate-600 font-mono leading-relaxed">
-                  Real-time SCADA telemetry, ISO 10816 diagnostics, and trips.
+                  SHA-256 cryptographic chain, zero-egress enforcement, and compliance records.
                 </p>
                 <div className="mt-3.5 pt-3 border-t-2 border-black flex items-center text-xs font-black font-mono text-black space-x-1 uppercase group-hover:translate-x-1 transition-transform">
-                  <span>LAUNCH TWIN</span>
+                  <span>VIEW AUDIT LOGS</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </div>
               </div>
@@ -1989,7 +1793,7 @@ export default function App() {
               <div ref={chatContainerRef} className="flex-1 overflow-y-auto px-4 py-6 space-y-5">
                 {messages.map((msg) => (
                   <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[80%] p-4 text-sm leading-relaxed whitespace-pre-wrap font-mono ${msg.sender === 'user' ? 'chat-bubble-user' :
+                      <div className={`max-w-[85%] p-4 text-sm leading-relaxed font-mono ${msg.sender === 'user' ? 'chat-bubble-user whitespace-pre-wrap' :
                         msg.sender === 'system' ? 'bg-[#ffe600] border-2 border-black text-black shadow-[4px_4px_0px_#000000] text-xs font-bold' :
                           'chat-bubble-ai'
                       }`}>
@@ -2000,7 +1804,13 @@ export default function App() {
                           <span className="text-[10px] bg-black text-white px-1 uppercase font-mono">[{msg.attachment.type}]</span>
                         </div>
                       )}
-                      {msg.text}
+                      {msg.sender === 'assistant' && msg.organizer && (
+                        <OrganizerDispatchCard organizer={msg.organizer} />
+                      )}
+                      {msg.sender === 'assistant' && msg.tool_trace && msg.tool_trace.length > 0 && (
+                        <AgenticToolTraceCard trace={msg.tool_trace} />
+                      )}
+                      {msg.sender === 'user' ? msg.text : <RichMarkdown text={msg.text} />}
                       {msg.timestamp && <div className={`text-[9px] mt-2 font-mono font-bold ${msg.sender === 'user' ? 'text-[#00f0ff]' : 'text-slate-600'}`}>[{msg.timestamp}]</div>}
                     </div>
                   </div>
@@ -2039,50 +1849,74 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Quick Demo Showcase Bar */}
+                {/* Quick Demo Showcase & Auto-Routed Agent Bar */}
                 <div className="max-w-3xl mx-auto mb-2 flex items-center flex-wrap gap-2 px-1">
+                  <div
+                    className="flex items-center gap-1.5 border-2 border-black bg-slate-900 text-[#00F0FF] px-2.5 py-0.5 text-[10px] font-mono font-black shadow-[2px_2px_0px_#000000]"
+                    title="Requests are automatically routed across the 4 heavy high-context workers (General / Coding / Vision / Document)"
+                  >
+                    <Bot className="w-3 h-3 shrink-0" />
+                    <span>{routedModelLabel}</span>
+                  </div>
+                  <button
+                    onClick={() => setChatExecutionMode(m => m === 'AUTONOMOUS_FREE' ? 'POLICY_GUARDED' : 'AUTONOMOUS_FREE')}
+                    className={`px-2 py-1 text-[10px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] cursor-pointer uppercase ${
+                      chatExecutionMode === 'AUTONOMOUS_FREE' ? 'bg-[#00E676] text-black' : 'bg-[#FFE600] text-black'
+                    }`}
+                    title="Toggle between Free Agent Lab (full tool freedom beyond fixed intents/RBAC gates) and Policy Guarded"
+                  >
+                    {chatExecutionMode === 'AUTONOMOUS_FREE' ? 'FREE AGENT LAB' : 'RBAC GUARDED'}
+                  </button>
                   <span className="text-[10px] font-black font-mono text-black uppercase tracking-wider mr-1 flex items-center bg-[#ffe600] px-1.5 py-0.5 border border-black shadow-[2px_2px_0px_#000000]">
-                    <Sparkles className="w-3 h-3 text-black mr-1" /> EXAMPLES:
+                    <Sparkles className="w-3 h-3 text-black mr-1" /> CORPORATE DEMOS:
                   </span>
                   <button
-                    onClick={attachDemoPidBlueprint}
+                    onClick={() => setInput('Check my unread corporate emails, calculate the +7.9% ENG Q4 variance in Python, and draft a concise reply to cfo@apexcorp.local.')}
+                    className="px-2.5 py-1 bg-[#00e676] hover:bg-[#ffe600] text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
+                    title="Auto-run Corporate Mail + Python Sandbox Agentic Tools"
+                  >
+                    <Mail className="w-3 h-3 text-black" />
+                    <span>TRIAGE INBOX</span>
+                  </button>
+                  <button
+                    onClick={() => setInput('Find an open 60-minute slot on tomorrow calendar and schedule Q4 Budget Alignment with cfo@apexcorp.local and send invites.')}
+                    className="px-2.5 py-1 bg-[#00f0ff] hover:bg-[#ffe600] text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
+                    title="Auto-run Calendar Slot Finder & ICS Invite Agentic Tool"
+                  >
+                    <Calendar className="w-3 h-3 text-black" />
+                    <span>BOOK MEETING</span>
+                  </button>
+                  <button
+                    onClick={attachDemoBoardChart}
                     className="px-2.5 py-1 bg-white hover:bg-[#ffe600] text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
-                    title="Load P&ID Blueprint of Crude Distillation Overhead Train"
+                    title="Attach Q4 Corporate Revenue & Budget Variance Dashboard Image"
                   >
                     <Image className="w-3 h-3 text-black" />
-                    <span>P&ID BLUEPRINT</span>
+                    <span>BOARD CHART</span>
                   </button>
                   <button
-                    onClick={attachDemoNdtSurvey}
+                    onClick={attachDemoBudgetCsv}
                     className="px-2.5 py-1 bg-white hover:bg-[#00f0ff] text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
-                    title="Load Ultrasonic Thickness NDT Survey (ASME B31G)"
+                    title="Attach Q4 Departmental Budget & Variance CSV"
                   >
                     <Table className="w-3 h-3 text-black" />
-                    <span>NDT SURVEY</span>
+                    <span>Q4 BUDGET CSV</span>
                   </button>
                   <button
-                    onClick={attachDemoVibrationStream}
+                    onClick={attachDemoVendorSla}
                     className="px-2.5 py-1 bg-white hover:bg-[#ff3366] hover:text-white text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
-                    title="Load High-Speed Vibration FFT Telemetry (ISO 10816)"
+                    title="Attach Vendor Security & NDA Compliance Ledger CSV"
                   >
-                    <Activity className="w-3 h-3" />
-                    <span>VIBRATION</span>
+                    <Shield className="w-3 h-3" />
+                    <span>VENDOR SLA CSV</span>
                   </button>
                   <button
-                    onClick={attachDemoIncidentReport}
+                    onClick={attachDemoNdaBrief}
                     className="px-2.5 py-1 bg-white hover:bg-[#ffe600] text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
-                    title="Load OSHA 1910 PSM Investigation Dossier"
+                    title="Attach Corporate SOC2 & Mutual NDA Compliance Brief"
                   >
                     <FileText className="w-3 h-3 text-black" />
-                    <span>INCIDENT DOSSIER</span>
-                  </button>
-                  <button
-                    onClick={attachSampleDb}
-                    className="px-2.5 py-1 bg-white hover:bg-[#00e676] text-black text-[11px] font-mono font-black border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all flex items-center space-x-1 cursor-pointer uppercase"
-                    title="Load Industrial SQLite Database"
-                  >
-                    <Database className="w-3 h-3 text-black" />
-                    <span>REFINERY DB</span>
+                    <span>NDA BRIEF</span>
                   </button>
                 </div>
 
@@ -2102,7 +1936,7 @@ export default function App() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder="Ask AI, query attached database, or type diagnostic query..."
+                    placeholder="Ask AI or type diagnostic query..."
                     className="w-full premium-input resize-none py-3 min-h-[46px] max-h-48 text-sm"
                     rows={1}
                   />
@@ -2121,679 +1955,19 @@ export default function App() {
         )}
 
         {/* ══════════════════════════════════════════════════════════════
-            3. SOVEREIGN STUDIO (IDE) - Clean, Minimal Light Theme
+            2B. CORPORATE WORKSPACE (SCRATCH MAIL, CALENDAR, TASKS & TOOLS)
         ══════════════════════════════════════════════════════════════ */}
-        {activeTab === 'ide' && (
-          <div className="flex-1 flex flex-col overflow-hidden bg-slate-50 text-slate-800">
-            {/* Top Studio Action Bar */}
-            <div className="h-10 bg-white border-b border-slate-200 flex items-center justify-between px-3 shrink-0 shadow-2xs">
-              <div className="flex items-center space-x-3">
-                <div className="flex items-center space-x-1.5 text-indigo-700 font-bold text-xs tracking-wider">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
-                  <span>STUDIO</span>
-                </div>
-                <div className="h-4 w-px bg-slate-200" />
-                {/* Open Folder */}
-                <button
-                  onClick={handleOpenFolder}
-                  className="flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition-colors cursor-pointer border border-indigo-200/60 shadow-2xs"
-                  title="Open Project Folder"
-                >
-                  <FolderOpen className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Open Folder</span>
-                </button>
-                {currentWorkspaceFolder && (
-                  <button
-                    onClick={handleResetToDefaultWorkspace}
-                    className="text-[10px] text-slate-500 hover:text-slate-800 underline px-1 cursor-pointer"
-                    title="Reset to Workspace Root"
-                  >
-                    Reset Root
-                  </button>
-                )}
-                {/* Role Clearance Badge in IDE */}
-                <div className={`flex items-center space-x-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold border ${currentUser.role === 'GRADE_1' ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-700 border-slate-200'
-                  }`}>
-                  <Shield className="w-3 h-3 text-indigo-600" />
-                  <span>{currentUser.role}</span>
-                </div>
-
-                <button
-                  onClick={runIdeCurrent}
-                  disabled={currentUser.role === 'GRADE_1'}
-                  className="flex items-center space-x-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={currentUser.role === 'GRADE_1' ? 'Execution restricted for Grade 1 Operator (POL_GRADE1_READ)' : 'Execute in Isolated Sandbox'}
-                >
-                  <Play className="w-3 h-3 fill-current" />
-                  <span>Run</span>
-                </button>
-                <button
-                  onClick={saveCurrentIdeFile}
-                  disabled={currentUser.role === 'GRADE_1'}
-                  className="flex items-center space-x-1 px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={currentUser.role === 'GRADE_1' ? 'Save blocked: Grade 1 Operator is read-only' : 'Save File (Ctrl+S)'}
-                >
-                  <Save className="w-3 h-3" />
-                  <span>Save</span>
-                </button>
-                <button
-                  onClick={() => setIdeShowNewFileInput(!ideShowNewFileInput)}
-                  disabled={currentUser.role === 'GRADE_1'}
-                  className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  title={currentUser.role === 'GRADE_1' ? 'File creation requires Grade 2 or higher' : 'Create New File'}
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>New File</span>
-                </button>
-              </div>
-
-              {/* View Toggles */}
-              <div className="flex items-center space-x-1">
-                <button
-                  onClick={() => setIdeActiveView(ideActiveView === 'explorer' ? 'agent' : 'explorer')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1 cursor-pointer ${ideActiveView === 'agent' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                >
-                  <Bot className="w-3.5 h-3.5" />
-                  <span>Copilot</span>
-                </button>
-              </div>
-            </div>
-
-            {/* New File Inline Input */}
-            {ideShowNewFileInput && (
-              <div className="p-2 bg-indigo-50/70 border-b border-indigo-200 flex items-center space-x-2 px-4 shrink-0">
-                <span className="text-xs font-semibold text-indigo-900">Create in workspace:</span>
-                <input
-                  type="text"
-                  value={ideNewFileName}
-                  onChange={(e) => setIdeNewFileName(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') createIdeFile(); }}
-                  placeholder="e.g. tools/new_script.py"
-                  className="flex-1 px-2.5 py-1 text-xs bg-white border border-indigo-300 rounded-md outline-none"
-                  autoFocus
-                />
-                <button onClick={createIdeFile} className="px-3 py-1 bg-indigo-600 text-white text-xs font-semibold rounded-md hover:bg-indigo-700">Create</button>
-                <button onClick={() => setIdeShowNewFileInput(false)} className="p-1 text-slate-500 hover:text-slate-800"><X className="w-4 h-4" /></button>
-              </div>
-            )}
-
-            {/* Studio Main Splitter */}
-            <div className="flex-1 flex overflow-hidden">
-              {/* Explorer Sidebar */}
-              <div className="w-60 bg-slate-100/80 border-r border-slate-200 flex flex-col shrink-0">
-                <div className="p-2.5 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <div className="flex items-center space-x-1.5 truncate max-w-[170px]" title={currentWorkspaceFolder || 'Workspace Tree'}>
-                    <FolderOpen className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                    <span className="truncate">{currentWorkspaceFolder ? currentWorkspaceFolder.split('/').pop() || currentWorkspaceFolder : 'Workspace'}</span>
-                  </div>
-                  <div className="flex items-center space-x-0.5">
-                    <button onClick={handleOpenFolder} className="p-1 hover:bg-slate-200 rounded text-indigo-600 cursor-pointer" title="Open Folder (Antigravity Style)">
-                      <FolderPlus className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => fetchIdeTree()} className="p-1 hover:bg-slate-200 rounded text-slate-500 cursor-pointer" title="Refresh">
-                      <RefreshCw className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-                <div className="flex-1 overflow-y-auto p-2 space-y-1">
-                  {ideFileTree.length === 0 ? (
-                    <p className="text-[11px] text-slate-400 italic p-2">Loading workspace files...</p>
-                  ) : (
-                    ideFileTree.map((node) => (
-                      <div key={node.path} className="space-y-0.5">
-                        <div className="text-[11px] font-bold text-slate-600 flex items-center px-1.5 py-1 rounded hover:bg-slate-200/50">
-                          <FolderOpen className="w-3.5 h-3.5 text-indigo-500 mr-1.5 shrink-0" />
-                          <span>{node.name}</span>
-                        </div>
-                        {node.children && (
-                          <div className="pl-3 space-y-0.5 border-l border-slate-200 ml-2">
-                            {node.children.map((child) => (
-                              <button
-                                key={child.path}
-                                onClick={() => openIdeFile(child.path, child.name)}
-                                className={`w-full text-left flex items-center px-2 py-1 rounded text-xs transition-colors truncate cursor-pointer ${activeIdeTabPath === child.path
-                                    ? 'bg-indigo-100 text-indigo-900 font-semibold'
-                                    : 'text-slate-600 hover:bg-slate-200/60'
-                                  }`}
-                              >
-                                <FileCode className="w-3.5 h-3.5 mr-1.5 text-slate-400 shrink-0" />
-                                <span className="truncate">{child.name}</span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Editor & Terminal Canvas */}
-              <div className="flex-1 flex flex-col overflow-hidden bg-white">
-                {/* Tabs */}
-                <div className="h-9 bg-slate-100 border-b border-slate-200 flex items-center overflow-x-auto px-1 space-x-1 shrink-0">
-                  {ideTabs.map((t) => {
-                    const isActive = t.path === activeIdeTabPath;
-                    return (
-                      <div
-                        key={t.path}
-                        onClick={() => setActiveIdeTabPath(t.path)}
-                        className={`group h-8 px-3 flex items-center space-x-2 text-xs cursor-pointer border-t-2 transition-colors shrink-0 ${isActive
-                            ? 'bg-white text-indigo-900 font-semibold border-indigo-600 shadow-2xs'
-                            : 'text-slate-500 hover:bg-slate-200/50 border-transparent'
-                          }`}
-                      >
-                        <FileCode className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                        <span>{t.name}{t.modified ? ' ●' : ''}</span>
-                        <button onClick={(e) => closeIdeTab(t.path, e)} className="p-0.5 rounded-full hover:bg-slate-200 opacity-0 group-hover:opacity-100">
-                          <X className="w-3 h-3 text-slate-400" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Monaco Editor Canvas (Light Theme) */}
-                <div className="flex-1 relative">
-                  {(() => {
-                    const cur = ideTabs.find(t => t.path === activeIdeTabPath) || ideTabs[0];
-                    return (
-                      <Editor
-                        height="100%"
-                        language={cur?.language || 'python'}
-                        value={cur?.content || ''}
-                        theme="vs"
-                        onChange={(v) => {
-                          const val = v || '';
-                          setIdeTabs(prev => prev.map(t => t.path === activeIdeTabPath ? { ...t, content: val, modified: true } : t));
-                        }}
-                        options={{
-                          minimap: { enabled: true },
-                          fontSize: 13,
-                          fontFamily: 'JetBrains Mono',
-                          lineNumbers: 'on',
-                          scrollBeyondLastLine: false,
-                          automaticLayout: true,
-                          padding: { top: 12 }
-                        }}
-                      />
-                    );
-                  })()}
-                </div>
-
-                {/* Bottom Terminal & Problems */}
-                <div className="h-44 bg-slate-900 border-t border-slate-800 flex flex-col shrink-0 text-slate-200">
-                  <div className="h-8 bg-slate-950 border-b border-slate-800 flex items-center justify-between px-3 shrink-0">
-                    <div className="flex items-center space-x-3 text-xs font-semibold">
-                      <button
-                        onClick={() => setIdeBottomTab('terminal')}
-                        className={`py-1 border-b-2 ${ideBottomTab === 'terminal' ? 'text-indigo-400 border-indigo-500' : 'text-slate-400 border-transparent'}`}
-                      >
-                        TERMINAL
-                      </button>
-                      <button
-                        onClick={() => setIdeBottomTab('problems')}
-                        className={`py-1 border-b-2 ${ideBottomTab === 'problems' ? 'text-indigo-400 border-indigo-500' : 'text-slate-400 border-transparent'}`}
-                      >
-                        PROBLEMS (0)
-                      </button>
-                    </div>
-                    <button onClick={() => setIdeTerminalOutput([])} className="text-[10px] text-slate-400 hover:text-slate-200">Clear</button>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto p-2.5 font-mono text-xs text-slate-300 space-y-1">
-                    {ideTerminalOutput.map((line, idx) => (
-                      <div key={idx} className={line.startsWith('✓') ? 'text-emerald-400' : line.startsWith('✗') ? 'text-red-400' : line.startsWith('$') ? 'text-sky-400 font-bold' : ''}>
-                        {line}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Terminal CLI Input Box */}
-                  <div className="h-9 bg-slate-950 px-3 flex items-center space-x-2 border-t border-slate-800">
-                    <TerminalSquare className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                    <input
-                      type="text"
-                      disabled={currentUser.role === 'GRADE_1'}
-                      value={ideTerminalInput}
-                      onChange={(e) => setIdeTerminalInput(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') executeTerminalCommand(); }}
-                      placeholder={
-                        currentUser.role === 'GRADE_1'
-                          ? '🔒 Terminal execution restricted: Grade 1 Operator is read-only (Requires Grade 2+)'
-                          : 'Run command (e.g. python -m unittest, git status)...'
-                      }
-                      className="w-full bg-transparent text-xs text-slate-200 outline-none font-mono disabled:opacity-40 disabled:cursor-not-allowed"
-                    />
-                    <button
-                      onClick={executeTerminalCommand}
-                      disabled={currentUser.role === 'GRADE_1' || ideTerminalRunning}
-                      className="text-[11px] px-2 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-medium disabled:opacity-30 disabled:cursor-not-allowed"
-                    >
-                      Execute
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Copilot Panel */}
-              {ideActiveView === 'agent' && (
-                <div className="w-80 bg-white border-l border-slate-200 flex flex-col shrink-0">
-                  <div className="h-9 px-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs font-bold text-slate-700">
-                    <span className="flex items-center space-x-1.5"><Bot className="w-4 h-4 text-indigo-600" /><span>Agent Copilot</span></span>
-                    <button onClick={() => setIdeActiveView('explorer')}><X className="w-4 h-4 text-slate-400" /></button>
-                  </div>
-                  <div className="flex-1 overflow-y-auto p-3 space-y-3">
-                    {ideAgentMessages.map((m, idx) => (
-                      <div key={idx} className={`p-3 rounded-xl text-xs leading-relaxed ${m.role === 'user' ? 'bg-indigo-50 text-indigo-900 ml-4' : 'bg-slate-100 text-slate-800 mr-4'}`}>
-                        <div className="font-semibold text-[10px] text-slate-400 mb-1">{m.role === 'user' ? 'YOU' : 'COPILOT'} · {m.time}</div>
-                        <div className="whitespace-pre-wrap">{m.text}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="p-2 border-t border-slate-200">
-                    <div className="flex items-center space-x-1">
-                      <input
-                        type="text"
-                        value={ideAgentPrompt}
-                        onChange={(e) => setIdeAgentPrompt(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') handleIdeAgentSend(); }}
-                        placeholder="Ask Copilot about active file..."
-                        className="flex-1 px-3 py-2 text-xs bg-slate-100 border border-slate-300 rounded-lg outline-none"
-                      />
-                      <button onClick={handleIdeAgentSend} disabled={ideAgentBusy} className="p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50">
-                        <Send className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+        {activeTab === 'workspace' && (
+          <CorporateWorkspace
+            apiBase={API}
+            authHeaders={authHeaders}
+            currentUser={currentUser}
+            onAskCopilot={(copilotPrompt) => {
+              setActiveTab('chat');
+              setInput(copilotPrompt);
+            }}
+          />
         )}
-
-
-
-        {/* ══════════════════════════════════════════════════════════════
-            5. PRESENTATION DATABASE & ANALYTICS EXPLORER
-        ══════════════════════════════════════════════════════════════ */}
-        {activeTab === 'database' && (() => {
-          // Pre-set safe analytical query templates
-          const presetQueries = [
-            { label: '🔥 Critical Assets', sql: "SELECT tag, equipment_type, unit, status, criticality, operating_pressure, metallurgy FROM equipment WHERE criticality = 'CRITICAL' ORDER BY operating_pressure DESC;" },
-            { label: '⚠️ High Corrosion', sql: "SELECT i.inspection_id, e.tag, e.unit, i.inspection_type, i.corrosion_rate_mm_year, i.remaining_life_years, i.governing_code, i.status FROM inspections i JOIN equipment e ON i.equipment_id = e.equipment_id WHERE i.corrosion_rate_mm_year > 0.2 ORDER BY i.corrosion_rate_mm_year DESC;" },
-            { label: '🚨 Open Work Orders', sql: "SELECT w.wo_number, e.tag, e.unit, emp.name AS technician, w.priority, w.category, w.due_date, w.description, w.status FROM work_orders w JOIN equipment e ON w.equipment_id = e.equipment_id LEFT JOIN employees emp ON w.assigned_to = emp.employee_id WHERE w.priority = 'CRITICAL' AND w.status != 'CLOSED';" },
-            { label: '🏭 Plant Sectors', sql: "SELECT unit_code, unit_name, refinery_zone, capacity_bpsd, operating_license, lead_engineer FROM plant_units ORDER BY capacity_bpsd DESC;" },
-            { label: '🧪 Chemicals', sql: "SELECT chemical_name, cas_number, unit, storage_tank, quantity_metric_tons, reorder_threshold_tons, hazard_classification FROM chemical_inventory ORDER BY quantity_metric_tons DESC;" },
-            { label: '🛡️ Safety Incidents', sql: "SELECT incident_code, unit, incident_date, severity, incident_type, description, corrective_action, status FROM safety_incidents ORDER BY incident_date DESC;" },
-          ];
-
-          // Filter rows client-side if dbSearchQuery is set
-          const filteredRows = dbRows.filter(row => {
-            if (!dbSearchQuery.trim()) return true;
-            const q = dbSearchQuery.toLowerCase();
-            return Object.values(row).some(v => String(v).toLowerCase().includes(q));
-          });
-
-          return (
-            <div className="flex-1 flex flex-col p-6 overflow-y-auto max-w-7xl mx-auto w-full space-y-5">
-              {/* Header */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 glass-panel p-4 bg-gradient-to-r from-white/95 via-indigo-50/40 to-slate-50 border border-slate-200/80 rounded-2xl shadow-xs">
-                <div>
-                  <div className="inline-flex items-center space-x-2 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-semibold mb-1">
-                    <Database className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>SQLite Database</span>
-                  </div>
-                  <h1 className="text-xl font-black text-slate-800 tracking-tight flex items-center space-x-2">
-                    <span>Database Explorer</span>
-                  </h1>
-                </div>
-
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={exportDbToCsv}
-                    disabled={dbRows.length === 0}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 shadow-2xs cursor-pointer transition-all disabled:opacity-40"
-                    title="Export currently loaded query rows to CSV"
-                  >
-                    <Download className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>CSV</span>
-                  </button>
-                  <button
-                    onClick={exportDbToJson}
-                    disabled={dbRows.length === 0}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center space-x-1.5 shadow-2xs cursor-pointer transition-all disabled:opacity-40"
-                    title="Export currently loaded query rows to JSON"
-                  >
-                    <FileCode className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>JSON</span>
-                  </button>
-                  <button
-                    onClick={() => { fetchDbSchema(); fetchDbAnalytics(); }}
-                    className="premium-btn px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 cursor-pointer shadow-xs"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${dbLoading ? 'animate-spin' : ''}`} />
-                    <span>Refresh</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Analytics Summary Banner (6 Interactive KPI Cards) */}
-              {dbAnalytics && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                  <div
-                    onClick={() => executeCustomQuery("SELECT * FROM equipment WHERE status = 'OPERATIONAL';")}
-                    className="glass-panel p-3.5 bg-white/90 border-slate-200/80 hover:border-indigo-400 cursor-pointer transition-all shadow-2xs hover:shadow-xs group"
-                  >
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Monitored Assets</div>
-                    <div className="text-xl font-black text-slate-800 mt-0.5 group-hover:text-indigo-600">{dbAnalytics.total_equipment} Units</div>
-                    <div className="text-[10px] text-emerald-600 font-semibold mt-0.5 flex items-center space-x-1">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>{dbAnalytics.equipment_status?.OPERATIONAL || 0} Operational</span>
-                    </div>
-                  </div>
-
-                  <div
-                    onClick={() => executeCustomQuery("SELECT * FROM plant_units;")}
-                    className="glass-panel p-3.5 bg-white/90 border-slate-200/80 hover:border-indigo-400 cursor-pointer transition-all shadow-2xs hover:shadow-xs group"
-                  >
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Plant Units</div>
-                    <div className="text-xl font-black text-indigo-600 mt-0.5 group-hover:text-indigo-700">{dbAnalytics.total_units} Sectors</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">Crude, FCCU, HGU, SRU</div>
-                  </div>
-
-                  <div
-                    onClick={() => executeCustomQuery("SELECT * FROM inspections ORDER BY corrosion_rate_mm_year DESC;")}
-                    className="glass-panel p-3.5 bg-white/90 border-slate-200/80 hover:border-amber-400 cursor-pointer transition-all shadow-2xs hover:shadow-xs group"
-                  >
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Avg Corrosion</div>
-                    <div className="text-xl font-black text-amber-600 mt-0.5 group-hover:text-amber-700">{dbAnalytics.avg_corrosion_rate} mm/yr</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">API 570 Code Benchmark</div>
-                  </div>
-
-                  <div
-                    onClick={() => executeCustomQuery("SELECT * FROM inspections ORDER BY remaining_life_years ASC;")}
-                    className="glass-panel p-3.5 bg-white/90 border-slate-200/80 hover:border-purple-400 cursor-pointer transition-all shadow-2xs hover:shadow-xs group"
-                  >
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Min Life Span</div>
-                    <div className="text-xl font-black text-purple-600 mt-0.5 group-hover:text-purple-700">{dbAnalytics.min_remaining_life_years} Yrs</div>
-                    <div className="text-[10px] text-amber-600 font-semibold mt-0.5">Impeller Wear Alert</div>
-                  </div>
-
-                  <div
-                    onClick={() => executeCustomQuery("SELECT * FROM work_orders WHERE priority = 'CRITICAL';")}
-                    className="glass-panel p-3.5 bg-white/90 border-slate-200/80 hover:border-red-400 cursor-pointer transition-all shadow-2xs hover:shadow-xs group"
-                  >
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Critical Work Orders</div>
-                    <div className="text-xl font-black text-red-600 mt-0.5 group-hover:text-red-700">{dbAnalytics.critical_work_orders} Orders</div>
-                    <div className="text-[10px] text-red-500 font-semibold mt-0.5">Immediate Attention</div>
-                  </div>
-
-                  <div
-                    onClick={() => executeCustomQuery("SELECT * FROM chemical_inventory;")}
-                    className="glass-panel p-3.5 bg-white/90 border-slate-200/80 hover:border-sky-400 cursor-pointer transition-all shadow-2xs hover:shadow-xs group"
-                  >
-                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Chemical Storage</div>
-                    <div className="text-xl font-black text-sky-600 mt-0.5 group-hover:text-sky-700">{dbAnalytics.total_chemical_tons} Tons</div>
-                    <div className="text-[10px] text-slate-500 mt-0.5">{dbAnalytics.total_chemicals} Monitored Fluids</div>
-                  </div>
-                </div>
-              )}
-
-              {/* Table Switcher Tabs */}
-              <div className="glass-panel p-4 bg-white shadow-xs space-y-4">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-center space-x-2">
-                    <Table className="w-4 h-4 text-indigo-600" />
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">Refinery Tables ({dbTables.length}):</span>
-                  </div>
-
-                  {/* Table Selection Pills */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {dbTables.map(t => {
-                      const isActive = dbActiveTable === t;
-                      return (
-                        <button
-                          key={t}
-                          onClick={() => {
-                            setDbSearchQuery('');
-                            queryTable(t);
-                          }}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center space-x-1.5 shadow-2xs ${
-                            isActive
-                              ? 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-200'
-                              : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/80'
-                          }`}
-                        >
-                          <span>{t}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Pre-set Safe Queries Quick Chips */}
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold text-slate-500 flex items-center space-x-1">
-                    <Sparkles className="w-3 h-3 text-amber-500" />
-                    <span>Quick Analytical Presets (One-Click Insight):</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {presetQueries.map((pq, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => {
-                          setDbQueryText(pq.sql);
-                          setDbSearchQuery('');
-                          executeCustomQuery(pq.sql);
-                        }}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-indigo-50/80 hover:bg-indigo-100/90 text-indigo-700 border border-indigo-200/80 transition-all cursor-pointer shadow-2xs text-left"
-                      >
-                        {pq.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* SQL Query Bar & Search Filter */}
-                <div className="space-y-2 pt-2 border-t border-slate-100">
-                  <div className="flex items-center space-x-2">
-                    <div className="relative flex-1">
-                      <input
-                        type="text"
-                        disabled={currentUser.role === 'GRADE_1'}
-                        value={dbQueryText}
-                        onChange={(e) => setDbQueryText(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === 'Enter') executeCustomQuery(); }}
-                        className="w-full pl-3 pr-24 py-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:border-indigo-500 focus:bg-white outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                        placeholder={
-                          currentUser.role === 'GRADE_1'
-                            ? '🔒 Custom SQL execution restricted to Grade 2+ (Browsing pre-filtered tables permitted)'
-                            : 'Enter SELECT SQL query...'
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setDbQueryText(`SELECT * FROM ${dbActiveTable} LIMIT 25;`)}
-                        className="absolute right-2 top-2 px-2 py-0.5 text-[10px] font-semibold text-slate-500 hover:text-indigo-600 bg-white border border-slate-200 rounded cursor-pointer"
-                        title="Reset to default table query"
-                      >
-                        Reset
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => executeCustomQuery()}
-                      disabled={dbLoading || currentUser.role === 'GRADE_1'}
-                      className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-bold rounded-xl disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-xs transition-all flex items-center space-x-1.5 shrink-0"
-                    >
-                      {dbLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>Execute Query</span>
-                    </button>
-                  </div>
-
-                  {/* Fast In-Table Text Search Filter Bar */}
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <div className="relative flex-1 max-w-sm">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                      <input
-                        type="text"
-                        value={dbSearchQuery}
-                        onChange={(e) => setDbSearchQuery(e.target.value)}
-                        placeholder={`Filter loaded records (${filteredRows.length}/${dbRows.length})...`}
-                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-indigo-400 transition-all"
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Showing <strong>{filteredRows.length}</strong> of <strong>{dbRows.length}</strong> records &bull; Click row to inspect details
-                    </div>
-                  </div>
-                </div>
-
-                {dbError && (
-                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl flex items-center space-x-2">
-                    <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
-                    <span className="font-semibold">{dbError}</span>
-                  </div>
-                )}
-
-                {/* Results Table with hover & clickable inspection */}
-                <div className="overflow-x-auto rounded-xl border border-slate-200 max-h-[440px] shadow-2xs">
-                  <table className="w-full text-left text-xs border-collapse bg-white">
-                    <thead className="bg-slate-50/95 border-b border-slate-200 text-slate-700 font-bold sticky top-0 backdrop-blur-xs z-10">
-                      <tr>
-                        <th className="p-2.5 px-3 w-10 text-center text-slate-400 text-[10px]">#</th>
-                        {dbColumns.map((c, i) => (
-                          <th key={i} className="p-2.5 px-3 font-mono text-[11px] text-slate-800 whitespace-nowrap">
-                            {c}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-mono text-[11px] text-slate-700">
-                      {filteredRows.length === 0 ? (
-                        <tr>
-                          <td colSpan={(dbColumns.length || 1) + 1} className="p-8 text-center text-slate-400 italic">
-                            {dbLoading ? 'Loading records...' : 'No records match current query / filter.'}
-                          </td>
-                        </tr>
-                      ) : (
-                        filteredRows.map((row, idx) => (
-                          <tr
-                            key={idx}
-                            onClick={() => setDbSelectedRow(row)}
-                            className="hover:bg-indigo-50/50 cursor-pointer transition-colors"
-                          >
-                            <td className="p-2 px-3 text-center text-slate-400 text-[10px] select-none font-sans">
-                              {idx + 1}
-                            </td>
-                            {dbColumns.map((col, ci) => {
-                              const val = row[col];
-                              const isNull = val === null || val === undefined;
-                              const valStr = isNull ? 'NULL' : String(val);
-                              // Highlight critical keywords
-                              const isCritical = ['CRITICAL', 'WARNING', 'FAIL'].includes(valStr);
-                              const isPass = ['PASS', 'OPERATIONAL', 'CLOSED', 'RESOLVED'].includes(valStr);
-
-                              return (
-                                <td key={ci} className="p-2 px-3 whitespace-nowrap">
-                                  {isCritical ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold text-[10px]">
-                                      {valStr}
-                                    </span>
-                                  ) : isPass ? (
-                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">
-                                      {valStr}
-                                    </span>
-                                  ) : isNull ? (
-                                    <span className="text-slate-300 italic">NULL</span>
-                                  ) : (
-                                    <span>{valStr}</span>
-                                  )}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Record Detail Modal / Drawer */}
-              <AnimatePresence>
-                {dbSelectedRow && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 z-50"
-                    onClick={() => setDbSelectedRow(null)}
-                  >
-                    <motion.div
-                      initial={{ scale: 0.95, y: 10 }}
-                      animate={{ scale: 1, y: 0 }}
-                      exit={{ scale: 0.95, y: 10 }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden"
-                    >
-                      <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                        <div className="flex items-center space-x-2">
-                          <FileSpreadsheet className="w-4 h-4 text-indigo-600" />
-                          <h3 className="text-sm font-bold text-slate-800">Record Field Inspector</h3>
-                          <span className="text-[10px] font-mono bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-bold">
-                            {dbActiveTable}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() => setDbSelectedRow(null)}
-                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="p-5 overflow-y-auto space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
-                          {Object.entries(dbSelectedRow).map(([key, val]) => (
-                            <div key={key} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                              <div className="text-[10px] font-mono font-bold text-slate-400 uppercase">{key}</div>
-                              <div className="text-xs font-semibold text-slate-800 mt-0.5 break-words font-sans">
-                                {val !== null && val !== undefined ? String(val) : <em className="text-slate-300">null</em>}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="p-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end space-x-2">
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(JSON.stringify(dbSelectedRow, null, 2));
-                            setDbSelectedRow(null);
-                          }}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center space-x-1 cursor-pointer"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy JSON</span>
-                        </button>
-                        <button
-                          onClick={() => setDbSelectedRow(null)}
-                          className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-2xs"
-                        >
-                          Close
-                        </button>
-                      </div>
-                    </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })()}
-
 
         {/* ══════════════════════════════════════════════════════════════
             6. EMPLOYEES & RBAC CLEARANCE REGISTRY
@@ -2807,7 +1981,7 @@ export default function App() {
                   <span>Users & Access Control</span>
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
-                  Role-based permissions: Operator, Engineer, Superintendent, Admin.
+                  Role-based corporate permissions: Associate, Department Manager, Executive Director, CISO/Admin.
                 </p>
               </div>
               <button onClick={fetchEmployees} className="premium-btn px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 cursor-pointer">
@@ -2858,7 +2032,7 @@ export default function App() {
                         type="text"
                         value={newEmpUsername}
                         onChange={(e) => setNewEmpUsername(e.target.value)}
-                        placeholder="e.g. operator_102"
+                        placeholder="e.g. analyst_102"
                         className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none"
                         required
                       />
@@ -2894,10 +2068,10 @@ export default function App() {
                         onChange={(e) => setNewEmpRole(e.target.value)}
                         className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none cursor-pointer"
                       >
-                        <option value="GRADE_1">GRADE_1 (Plant Operator / Read-Only)</option>
-                        <option value="GRADE_2">GRADE_2 (Maintenance Engineer)</option>
-                        <option value="GRADE_3">GRADE_3 (Plant Superintendent)</option>
-                        <option value="ADMIN">ADMIN (System Administrator)</option>
+                        <option value="GRADE_1">GRADE_1 (Associate / Read & Draft)</option>
+                        <option value="GRADE_2">GRADE_2 (Department Manager)</option>
+                        <option value="GRADE_3">GRADE_3 (VP / Executive Director)</option>
+                        <option value="ADMIN">ADMIN (CISO / System Administrator)</option>
                       </select>
                     </div>
 
@@ -2954,382 +2128,6 @@ export default function App() {
             </div>
           </div>
         )}
-
-        {/* ══════════════════════════════════════════════════════════════
-            REFINERY MACHINERY SIMULATION & CENTRAL POLICY CONTROL
-        ══════════════════════════════════════════════════════════════ */}
-        {/* ══════════════════════════════════════════════════════════════
-            REFINERY MACHINERY SIMULATION & CENTRAL POLICY CONTROL
-        ══════════════════════════════════════════════════════════════ */}
-        {activeTab === 'machinery' && (() => {
-          const selectedMachine = machineryList.find(m => m.id === selectedMachineId) || machineryList[0] || {
-            id: 'PUMP_301A',
-            name: 'Crude Feed Charge Pump (CDU-301A)',
-            unit: 'Crude Distillation Unit',
-            status: 'RUNNING',
-            rpm: 2950,
-            vibration_mms: 1.4,
-            pressure_bar: 18.2,
-            temperature_c: 68.4,
-            min_clearance: 'GRADE_1',
-            emergency_stop_role: 'GRADE_2'
-          };
-          const isSelectedRunning = selectedMachine.status === 'RUNNING';
-          const isSelectedThrottled = selectedMachine.status === 'THROTTLED';
-
-          return (
-            <div className="flex-1 flex flex-col items-center justify-center w-full h-full min-h-0 p-2 md:p-3 overflow-hidden relative bg-[#eef5fc]">
-              {/* ─── FULL-SCREEN CENTER-MOUNTED 3D DIGITAL TWIN CANVAS (CLICK ASSET FOR AI PROMPT & SCADA) ─── */}
-              <div className="w-full h-full flex-1 min-h-[560px] max-w-[1920px] mx-auto border-2 border-black shadow-[4px_4px_0px_#000000] bg-white relative overflow-hidden flex flex-col items-center justify-center">
-                {/* Floating Policy / Actuator Status Toast (only rendered on action) */}
-                <AnimatePresence>
-                  {machineActionBanner && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      className={`absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl p-3 border-2 border-black shadow-[4px_4px_0px_#000000] flex items-center justify-between text-xs font-mono ${
-                        machineActionBanner.type === 'success'
-                          ? 'bg-[#00E676] text-black'
-                          : 'bg-[#FF3366] text-white'
-                      }`}
-                    >
-                      <div className="flex items-center space-x-3">
-                        {machineActionBanner.type === 'success' ? (
-                          <CheckCircle2 className="w-5 h-5 text-black shrink-0" />
-                        ) : (
-                          <ShieldAlert className="w-5 h-5 text-white shrink-0 animate-bounce" />
-                        )}
-                        <div>
-                          <div className="font-black text-sm uppercase tracking-wide flex items-center space-x-2">
-                            <span>{machineActionBanner.title}</span>
-                            <span className={`text-[9px] px-2 py-0.5 border border-black font-black uppercase ${
-                              machineActionBanner.type === 'success' ? 'bg-black text-[#00E676]' : 'bg-black text-[#FF3366]'
-                            }`}>
-                              {machineActionBanner.type === 'success' ? 'POLICY VERIFIED' : 'FAIL-CLOSED INTERCEPT'}
-                            </span>
-                          </div>
-                          <p className="text-xs font-medium opacity-95">{machineActionBanner.description}</p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => setMachineActionBanner(null)}
-                        className="p-1 border border-black bg-white text-black hover:bg-slate-200 cursor-pointer shadow-[1px_1px_0px_#000000]"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <ThreeMachineCanvas
-                  machineId={selectedMachine.id}
-                  status={selectedMachine.status}
-                  rpm={selectedMachine.rpm}
-                  plantStatusMap={plantStates}
-                  apiBaseUrl={API}
-                  authHeadersProvider={authHeaders}
-                  onPlantStatesUpdated={(updates) => {
-                    setPlantStates((prev) => ({ ...prev, ...updates }));
-                    setMachineryList((prev) =>
-                      prev.map((m) => {
-                        const u = updates[m.id];
-                        if (!u) return m;
-                        return {
-                          ...m,
-                          status: u.status ?? m.status,
-                          rpm: u.rpm ?? m.rpm,
-                          pressure_bar: u.pressure_bar ?? m.pressure_bar,
-                          temperature_c: u.temperature_c ?? m.temperature_c,
-                        };
-                      })
-                    );
-                    fetchMachinery();
-                  }}
-                  fullHeight={true}
-                  theme="light"
-                  clearanceRole={currentUser.role}
-                  onSelectMachine={(id) => {
-                    if (machineryList.some((m) => m.id === id)) {
-                      setSelectedMachineId(id);
-                    }
-                  }}
-                  onExecuteCommand={(cmd) => {
-                    setMachineVoiceCommand(cmd);
-                  }}
-                  onMachineControlAction={(id, action, promptText) => {
-                    if (machineryList.some((m) => m.id === id)) {
-                      handleMachineControl(id, action, promptText);
-                    } else {
-                      setMachineActionBanner({
-                        type: 'success',
-                        title: `${id} // ${action}`,
-                        description: promptText,
-                      });
-                    }
-                  }}
-                  onOpenDiagnostics={async (id) => {
-                    const targetId = machineryList.some((m) => m.id === id) ? id : selectedMachine.id;
-                    setIsDiagnosticsLoading(true);
-                    setActiveMachineModal('diagnostics');
-                    try {
-                      const r = await fetch(`${API}/api/machinery/diagnostics/${targetId}`);
-                      const d = await r.json();
-                      setMachineDiagnosticsData(d);
-                    } catch (e: any) {
-                      alert(`Diagnostics error: ${e.message}`);
-                    } finally {
-                      setIsDiagnosticsLoading(false);
-                    }
-                  }}
-                  onOpenReplay={async (id) => {
-                    const targetId = machineryList.some((m) => m.id === id) ? id : selectedMachine.id;
-                    setActiveMachineModal('replay');
-                    try {
-                      const r = await fetch(`${API}/api/machinery/trip-replay/${targetId}`);
-                      const d = await r.json();
-                      setMachineReplayData(d);
-                    } catch (e: any) {
-                      alert(`Replay error: ${e.message}`);
-                    }
-                  }}
-                  onOpenWorkOrder={(id) => {
-                    const matched = machineryList.find((m) => m.id === id);
-                    const label = matched ? `${matched.name} (${matched.unit})` : id;
-                    setWorkOrderDescription(`Mechanical vibration inspection and shaft alignment verification for ${label}.`);
-                    setWorkOrderResult(null);
-                    setActiveMachineModal('work_order');
-                  }}
-                />
-              </div>
-
-              {/* ─── REAL INDUSTRIAL MODALS: DIAGNOSTICS, TRIP REPLAY, CMMS ─── */}
-              <AnimatePresence>
-                {activeMachineModal === 'diagnostics' && (
-                  <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-                    <motion.div
-                      initial={{ scale: 0.95, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.95, opacity: 0 }}
-                      className="bg-white border-4 border-black shadow-[8px_8px_0px_#000000] max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto font-mono"
-                    >
-                      <div className="flex items-center justify-between pb-3 border-b-2 border-black">
-                        <div className="flex items-center space-x-2.5">
-                          <div className="w-9 h-9 bg-black text-[#00F0FF] border-2 border-black flex items-center justify-center shadow-[2px_2px_0px_#000000]">
-                            <Activity className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-black text-black text-base uppercase">ISO 10816-3 Machinery Health & FFT Spectrum</h3>
-                            <p className="text-xs text-slate-500">{selectedMachine.name} ({selectedMachine.id})</p>
-                          </div>
-                        </div>
-                        <button onClick={() => setActiveMachineModal('none')} className="p-1.5 border-2 border-black bg-[#FF3366] text-white shadow-[2px_2px_0px_#000000] cursor-pointer">
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {isDiagnosticsLoading || !machineDiagnosticsData ? (
-                        <div className="py-12 flex flex-col items-center justify-center space-y-2 text-slate-600 text-xs">
-                          <Loader2 className="w-6 h-6 animate-spin text-black" />
-                          <span className="font-bold uppercase">Computing fast Fourier transform (FFT) harmonics...</span>
-                        </div>
-                      ) : (
-                        <div className="space-y-4 text-xs">
-                          {/* Overall Health Score & ISO Category */}
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <div className="p-3 bg-[#F4F0EA] border-2 border-black shadow-[2px_2px_0px_#000000]">
-                              <span className="text-[10px] uppercase font-bold text-slate-600 block">Health Index</span>
-                              <span className="text-xl font-black text-black">{machineDiagnosticsData.health_index}%</span>
-                            </div>
-                            <div className="p-3 bg-[#FFE600] border-2 border-black shadow-[2px_2px_0px_#000000]">
-                              <span className="text-[10px] uppercase font-bold text-black block">ISO Severity</span>
-                              <span className="text-xs font-black text-black uppercase">{machineDiagnosticsData.iso_zone}</span>
-                            </div>
-                            <div className="p-3 bg-[#F4F0EA] border-2 border-black shadow-[2px_2px_0px_#000000]">
-                              <span className="text-[10px] uppercase font-bold text-slate-600 block">Vibration RMS</span>
-                              <span className="text-xl font-black text-black">{machineDiagnosticsData.vibration_rms} mm/s</span>
-                            </div>
-                            <div className="p-3 bg-[#00F0FF] border-2 border-black shadow-[2px_2px_0px_#000000]">
-                              <span className="text-[10px] uppercase font-bold text-black block">Est. RUL</span>
-                              <span className="text-sm font-black text-black uppercase">{machineDiagnosticsData.remaining_useful_life_hours} hrs</span>
-                            </div>
-                          </div>
-
-                          {/* Spectral Harmonics Breakdown */}
-                          <div className="p-3 bg-black text-white border-2 border-black space-y-2">
-                            <span className="font-black uppercase text-xs text-[#FFE600] flex items-center space-x-1.5">
-                              <SlidersHorizontal className="w-3.5 h-3.5" />
-                              <span>Harmonic Peak Frequencies (0 - 500 Hz):</span>
-                            </span>
-                            <div className="space-y-1.5 text-[11px]">
-                              {machineDiagnosticsData.fft_peaks?.map((pk: any, idx: number) => (
-                                <div key={idx} className="flex justify-between items-center py-0.5 border-b border-slate-800">
-                                  <span className="text-slate-300">{pk.order} ({pk.freq_hz} Hz):</span>
-                                  <span className="text-[#00F0FF] font-bold">{pk.amplitude_mms} mm/s</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </motion.div>
-                  </div>
-                )}
-
-                {activeMachineModal === 'replay' && (
-                  <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-                    <motion.div
-                      initial={{ scale: 0.95, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.95, opacity: 0 }}
-                      className="bg-white border-4 border-black shadow-[8px_8px_0px_#000000] max-w-2xl w-full p-6 space-y-4 max-h-[85vh] overflow-y-auto font-mono"
-                    >
-                      <div className="flex items-center justify-between pb-3 border-b-2 border-black">
-                        <div className="flex items-center space-x-2.5">
-                          <div className="w-9 h-9 bg-black text-[#FFE600] border-2 border-black flex items-center justify-center shadow-[2px_2px_0px_#000000]">
-                            <RotateCcw className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-black text-black text-base uppercase">200 Hz High-Speed Blackbox Trip Replay</h3>
-                            <p className="text-xs text-slate-500">{selectedMachine.name} · Triconex SIS Blackbox</p>
-                          </div>
-                        </div>
-                        <button onClick={() => setActiveMachineModal('none')} className="p-1.5 border-2 border-black bg-[#FF3366] text-white shadow-[2px_2px_0px_#000000] cursor-pointer">
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {machineReplayData && (
-                        <div className="space-y-4 text-xs">
-                          <div className="p-3 bg-[#FF3366]/20 border-2 border-black text-black shadow-[3px_3px_0px_#000000]">
-                            <div className="font-black text-xs uppercase">Root Cause Trigger</div>
-                            <p className="text-xs font-bold mt-0.5">{machineReplayData.trip_cause}</p>
-                            <div className="text-[10px] font-bold mt-1 text-slate-700">Resolution Action: {machineReplayData.resolution_action}</div>
-                          </div>
-
-                          <div className="space-y-2">
-                            <span className="font-black text-black uppercase">Forensic Chronological Trace:</span>
-                            <div className="space-y-1.5">
-                              {machineReplayData.recorded_frames?.map((f: any, idx: number) => (
-                                <div key={idx} className={`p-2 border-2 border-black flex items-center justify-between shadow-[2px_2px_0px_#000000] ${
-                                  f.event.includes('TRIP') ? 'bg-[#FF3366] text-white font-black' : 'bg-white text-black'
-                                }`}>
-                                  <div className="flex items-center space-x-3">
-                                    <span className="font-black">{f.t_offset_sec > 0 ? `+${f.t_offset_sec}` : f.t_offset_sec}s</span>
-                                    <span>{f.event}</span>
-                                  </div>
-                                  <div className="flex items-center space-x-3 text-[10px]">
-                                    <span>{f.rpm} RPM</span>
-                                    <span>{f.vibration_mms} mm/s</span>
-                                    <span>{f.casing_temp} °C</span>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </motion.div>
-                  </div>
-                )}
-
-                {activeMachineModal === 'work_order' && (
-                  <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-                    <motion.div
-                      initial={{ scale: 0.95, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.95, opacity: 0 }}
-                      className="bg-white border-4 border-black shadow-[8px_8px_0px_#000000] max-w-lg w-full p-6 space-y-4 font-mono"
-                    >
-                      <div className="flex items-center justify-between pb-3 border-b-2 border-black">
-                        <div className="flex items-center space-x-2.5">
-                          <div className="w-9 h-9 bg-black text-[#FFE600] border-2 border-black flex items-center justify-center shadow-[2px_2px_0px_#000000]">
-                            <Wrench className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <h3 className="font-black text-black text-base uppercase">Generate SAP/Maximo CMMS Work Order</h3>
-                            <p className="text-xs text-slate-500">Target: {selectedMachine.name} ({selectedMachine.id})</p>
-                          </div>
-                        </div>
-                        <button onClick={() => setActiveMachineModal('none')} className="p-1.5 border-2 border-black bg-[#FF3366] text-white shadow-[2px_2px_0px_#000000] cursor-pointer">
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      {workOrderResult ? (
-                        <div className="p-4 bg-[#00E676]/20 border-2 border-black text-black space-y-2 text-xs shadow-[3px_3px_0px_#000000]">
-                          <div className="font-black flex items-center space-x-1.5 text-sm uppercase">
-                            <CheckCircle2 className="w-4 h-4 text-black" />
-                            <span>Work Order Successfully Dispatched</span>
-                          </div>
-                          <p className="font-mono text-xs font-bold">ID: {workOrderResult.work_order_id} ({workOrderResult.priority})</p>
-                          <p className="text-xs font-medium">Assigned: {workOrderResult.assigned_crew} · Downtime: ~{workOrderResult.estimated_downtime_hours} hrs</p>
-                          <div className="text-[10px] font-bold">Parts requisitioned: {workOrderResult.required_spare_parts?.join(', ')}</div>
-                          <button
-                            onClick={() => setActiveMachineModal('none')}
-                            className="mt-3 w-full py-2 bg-black text-[#00E676] border-2 border-black font-black text-xs uppercase shadow-[2px_2px_0px_#00E676] cursor-pointer"
-                          >
-                            Done
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="space-y-3 text-xs">
-                          <div>
-                            <label className="block text-black font-black uppercase text-[11px] mb-1">Priority Classification</label>
-                            <select
-                              value={workOrderPriority}
-                              onChange={(e) => setWorkOrderPriority(e.target.value)}
-                              className="w-full px-3 py-2 border-2 border-black text-xs bg-[#F4F0EA] outline-none font-bold"
-                            >
-                              <option value="CRITICAL">CRITICAL (Immediate Plant Safety Hazard)</option>
-                              <option value="HIGH">HIGH (Bearing Deviation / Vibration Spike)</option>
-                              <option value="MEDIUM">MEDIUM (Scheduled Preventative Overhaul)</option>
-                              <option value="LOW">LOW (Cosmetic / Lubricant Top-up)</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-black font-black uppercase text-[11px] mb-1">Scope of Maintenance</label>
-                            <textarea
-                              rows={3}
-                              value={workOrderDescription}
-                              onChange={(e) => setWorkOrderDescription(e.target.value)}
-                              className="w-full px-3 py-2 border-2 border-black text-xs bg-[#F4F0EA] outline-none font-medium resize-none shadow-[2px_2px_0px_#000000]"
-                            />
-                          </div>
-
-                          <button
-                            onClick={async () => {
-                              try {
-                                const r = await fetch(`${API}/api/machinery/work-order/create`, {
-                                  method: 'POST',
-                                  headers: authHeaders({ 'Content-Type': 'application/json' }),
-                                  body: JSON.stringify({
-                                    machine_id: selectedMachine.id,
-                                    priority: workOrderPriority,
-                                    description: workOrderDescription
-                                  })
-                                });
-                                const d = await r.json();
-                                setWorkOrderResult(d);
-                              } catch (e: any) {
-                                alert(`Error creating work order: ${e.message}`);
-                              }
-                            }}
-                            className="w-full py-2.5 bg-black text-[#FFE600] border-2 border-black font-black text-xs uppercase flex items-center justify-center space-x-2 cursor-pointer shadow-[3px_3px_0px_#FFE600] active:translate-x-0.5 active:translate-y-0.5 transition-all"
-                          >
-                            <Wrench className="w-3.5 h-3.5" />
-                            <span>Dispatch Work Order to Field Crew</span>
-                          </button>
-                        </div>
-                      )}
-                    </motion.div>
-                  </div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })()}
 
         {/* ══════════════════════════════════════════════════════════════
             7. AUDIT TRAIL
@@ -3454,7 +2252,7 @@ export default function App() {
 
             {/* Hardware & VRAM Overview Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* System VRAM Budget Card */}
+              {/* System VRAM Budget Card with Live Oscilloscope */}
               <div className="bg-white p-5 border-[3px] border-black shadow-[6px_6px_0px_#000000] relative">
                 <div className="flex items-center justify-between border-b-2 border-black pb-3 mb-4">
                   <div className="flex items-center space-x-2">
@@ -3465,52 +2263,87 @@ export default function App() {
                       </svg>
                       <span>NVIDIA CUDA</span>
                     </div>
-                    <span className="font-mono font-black text-xs uppercase text-black">GPU VRAM BUDGET</span>
+                    <span className="font-mono font-black text-xs uppercase text-black">LIVE GPU VRAM BUDGET</span>
                   </div>
-                  <span className={`text-[10px] font-black font-mono px-2 py-0.5 border border-black uppercase ${systemStatus?.status === 'online' ? 'bg-[#00e676] text-black' : 'bg-[#ff3366] text-white'}`}>
-                    KERNEL: {systemStatus?.status || 'ONLINE'}
-                  </span>
+                  <div className="flex items-center space-x-2">
+                    <span className="flex items-center space-x-1 text-[10px] font-black font-mono px-2 py-0.5 border border-black uppercase bg-[#00e676] text-black">
+                      <span className="w-1.5 h-1.5 rounded-full bg-black animate-ping mr-0.5" />
+                      LIVE STREAM
+                    </span>
+                    <button
+                      onClick={() => setIsTelemetryModalOpen(true)}
+                      className="text-[10px] font-black font-mono px-2 py-0.5 border border-black uppercase bg-[#ffe600] hover:bg-black hover:text-[#ffe600] text-black transition-colors cursor-pointer"
+                    >
+                      DIAGNOSTICS
+                    </button>
+                  </div>
                 </div>
 
-                {systemStatus ? (
-                  <div className="space-y-4 font-mono">
-                    <div>
-                      <div className="flex justify-between items-baseline mb-1.5">
-                        <span className="text-xs font-bold text-black uppercase">Allocated VRAM</span>
-                        <span className="text-lg font-black text-black">
-                          {systemStatus.vram_used_mb || 1200} <span className="text-xs font-normal text-slate-600">/ {systemStatus.vram_budget_mb || 7168} MB</span>
+                <div className="space-y-4 font-mono">
+                  <div>
+                    <div className="flex justify-between items-baseline mb-1.5">
+                      <span className="text-xs font-bold text-black uppercase">
+                        {liveTelemetry?.device_name || systemStatus?.hardware?.device_name || 'NVIDIA GB10'} VRAM
+                      </span>
+                      <span className="text-lg font-black text-black">
+                        {(currentLiveVramUsed / 1024).toFixed(1)}{' '}
+                        <span className="text-xs font-normal text-slate-600">
+                          / {(currentLiveVramTotal / 1024).toFixed(1)} GB ({currentLiveVramUsed.toLocaleString()} MB)
                         </span>
-                      </div>
-                      <div className="w-full bg-slate-200 h-4 border-2 border-black p-0.5">
-                        <div
-                          className="bg-black h-full transition-all duration-300"
-                          style={{ width: `${Math.min(100, ((systemStatus.vram_used_mb || 1200) / (systemStatus.vram_budget_mb || 7168)) * 100)}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] text-slate-600 mt-1">
-                        <span>0 MB</span>
-                        <span className="font-bold text-black">{Math.round(((systemStatus.vram_used_mb || 1200) / (systemStatus.vram_budget_mb || 7168)) * 100)}% UTILIZED</span>
-                        <span>{systemStatus.vram_budget_mb || 7168} MB LIMIT</span>
-                      </div>
+                      </span>
                     </div>
+                    <div className="w-full bg-slate-200 h-4 border-2 border-black p-0.5">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          currentLiveVramPct > 90 ? 'bg-[#ff3366]' : currentLiveVramPct > 75 ? 'bg-[#ffe600]' : 'bg-[#00e676]'
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.max(2, currentLiveVramPct))}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-slate-600 mt-1">
+                      <span>0 GB</span>
+                      <span className="font-bold text-black">
+                        {currentLiveVramPct}% ALLOCATED · {(currentLiveVramFree / 1024).toFixed(1)} GB FREE
+                      </span>
+                      <span>{(currentLiveVramTotal / 1024).toFixed(0)} GB TOTAL</span>
+                    </div>
+                  </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t-2 border-black text-xs">
-                      <div className="p-2 bg-[#f5f4ef] border border-black">
-                        <span className="text-[10px] text-slate-500 uppercase block font-bold">Safety Margin</span>
-                        <span className="text-sm font-black text-black">1,024 MB</span>
-                      </div>
-                      <div className="p-2 bg-[#f5f4ef] border border-black">
-                        <span className="text-[10px] text-slate-500 uppercase block font-bold">Eviction Policy</span>
-                        <span className="text-sm font-black text-black">LRU SWAP</span>
-                      </div>
+                  {/* Real-time Oscilloscope Sparkline */}
+                  <div className="pt-1">
+                    <div className="text-[10px] font-bold text-slate-600 uppercase mb-1 flex items-center justify-between">
+                      <span className="flex items-center space-x-1">
+                        <Activity className="w-3 h-3 text-black" />
+                        <span>Real-Time VRAM Waveform</span>
+                      </span>
+                      <span className="text-[9px] text-slate-500">1000ms SAMPLING</span>
+                    </div>
+                    <VramSparkline history={telemetryHistory} height={48} strokeColor="#000000" fillColor="#00e676" />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t-2 border-black text-xs">
+                    <div className="p-2 bg-[#f5f4ef] border border-black">
+                      <span className="text-[9px] text-slate-500 uppercase block font-bold">GPU Core</span>
+                      <span className="text-sm font-black text-black">{currentGpuUtil}%</span>
+                    </div>
+                    <div className="p-2 bg-[#f5f4ef] border border-black">
+                      <span className="text-[9px] text-slate-500 uppercase block font-bold">Thermals</span>
+                      <span className={`text-sm font-black ${currentGpuTemp > 75 ? 'text-[#ff3366]' : 'text-black'}`}>
+                        {currentGpuTemp}°C
+                      </span>
+                    </div>
+                    <div className="p-2 bg-[#f5f4ef] border border-black">
+                      <span className="text-[9px] text-slate-500 uppercase block font-bold">Power Draw</span>
+                      <span className="text-sm font-black text-black">{currentPower} W</span>
+                    </div>
+                    <div className="p-2 bg-[#f5f4ef] border border-black">
+                      <span className="text-[9px] text-slate-500 uppercase block font-bold">System RAM</span>
+                      <span className="text-sm font-black text-black">{currentRamPct}%</span>
                     </div>
                   </div>
-                ) : (
-                  <div className="text-xs font-mono text-black flex items-center py-4">
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin text-black" />
-                    <span>READING GPU MEMORY CONTROLLER...</span>
-                  </div>
-                )}
+                </div>
               </div>
 
               {/* Execution & Swap Metrics Card */}
@@ -3559,6 +2392,12 @@ export default function App() {
 
             {/* Registered Specialist Workers Section with High-Fidelity Logos */}
             <div>
+              {modelActionError && (
+                <div className="mb-3 p-3 bg-rose-100 border-2 border-black shadow-[3px_3px_0px_#000000] flex items-center justify-between text-xs font-mono font-bold text-rose-900">
+                  <span>{modelActionError}</span>
+                  <button onClick={() => setModelActionError(null)} className="px-2 py-0.5 bg-black text-white text-[10px] uppercase cursor-pointer">DISMISS</button>
+                </div>
+              )}
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-black font-mono text-black uppercase tracking-wider flex items-center space-x-2">
                   <Layers className="w-4 h-4 text-black" />
@@ -3619,7 +2458,7 @@ export default function App() {
                     };
                   }
 
-                  const vramPercent = Math.min(100, Math.round((m.vram_required_mb / (systemStatus?.vram_budget_mb || 7168)) * 100));
+                  const vramPercent = Math.min(100, Math.round((m.vram_required_mb / (systemStatus?.vram_budget_mb || systemStatus?.total_vram_mb || 122566)) * 100));
 
                   return (
                     <div
@@ -3680,7 +2519,13 @@ export default function App() {
                             <div className="flex items-center space-x-3 text-[11px] text-black flex-wrap">
                               <span><strong className="uppercase">ROLE:</strong> {m.worker_type}</span>
                               <span>•</span>
-                              <span><strong className="uppercase">VRAM REQ:</strong> {m.vram_required_mb} MB ({vramPercent}% budget)</span>
+                              <span><strong className="uppercase">VRAM:</strong> {m.is_loaded && m.live_vram_mb ? `${m.live_vram_mb} MB LIVE` : `${m.vram_required_mb} MB REQ`} ({vramPercent}% budget)</span>
+                              {m.is_loaded && m.active_ollama_model && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-emerald-800 font-bold"><strong className="uppercase">OLLAMA GPU:</strong> {m.active_ollama_model}</span>
+                                </>
+                              )}
                               <span>•</span>
                               <span><strong className="uppercase">LICENSE:</strong> {m.license}</span>
                             </div>
@@ -3715,15 +2560,24 @@ export default function App() {
 
                           <div className="flex items-center space-x-1.5 pt-1">
                             <button
+                              disabled={modelBusyWorker === m.worker_type}
                               onClick={() => m.is_loaded ? handleUnloadModel(m.worker_type) : handleLoadModel(m.worker_type)}
-                              className={`flex-1 py-1 px-2 text-[10px] font-black uppercase font-mono border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center justify-center space-x-1 ${
+                              className={`flex-1 py-1 px-2 text-[10px] font-black uppercase font-mono border-2 border-black shadow-[2px_2px_0px_#000000] active:translate-x-0.5 active:translate-y-0.5 transition-all cursor-pointer flex items-center justify-center space-x-1 disabled:opacity-60 disabled:cursor-wait ${
                                 m.is_loaded
                                   ? 'bg-[#ffe600] text-black hover:bg-black hover:text-[#ffe600]'
                                   : 'bg-[#00e676] text-black hover:bg-black hover:text-[#00e676]'
                               }`}
                             >
-                              <Zap className="w-3 h-3" />
-                              <span>{m.is_loaded ? 'UNLOAD' : 'LOAD TO VRAM'}</span>
+                              {modelBusyWorker === m.worker_type ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Zap className="w-3 h-3" />
+                              )}
+                              <span>
+                                {modelBusyWorker === m.worker_type
+                                  ? (m.is_loaded ? 'EVICTING...' : 'LOADING TO VRAM...')
+                                  : (m.is_loaded ? 'UNLOAD' : 'LOAD TO VRAM')}
+                              </span>
                             </button>
 
                             {m.worker_type.toLowerCase() !== 'organizer' && (
@@ -3769,10 +2623,10 @@ export default function App() {
                     <label className="text-[10px] uppercase font-bold text-slate-500 block mb-1.5">Quick Presets</label>
                     <div className="flex flex-wrap gap-1.5">
                       {[
-                        { id: 'deepseek-r1:1.5b', name: 'DeepSeek-R1-1.5B', role: 'reasoning', vram: 1850 },
-                        { id: 'llama3.2:3b', name: 'Llama-3.2-3B', role: 'general_chat', vram: 2048 },
-                        { id: 'qwen2.5-coder:7b', name: 'Qwen-2.5-Coder-7B', role: 'coder', vram: 3180 },
-                        { id: 'mistral:7b', name: 'Mistral-7B-Instruct', role: 'reasoning', vram: 3420 }
+                        { id: 'qwen3-next:80b', name: 'Qwen3-Next-80B (General · 256K)', role: 'general', vram: 50000 },
+                        { id: 'qwen3-coder-next', name: 'Qwen3-Coder-Next-80B (Coding · 256K)', role: 'coding', vram: 52000 },
+                        { id: 'qwen2.5vl:72b', name: 'Qwen2.5-VL-72B (Vision · 125K)', role: 'vision', vram: 48900 },
+                        { id: 'llama3.3:70b', name: 'Llama-3.3-70B (Document · 128K)', role: 'document', vram: 43000 }
                       ].map((preset) => (
                         <button
                           key={preset.id}
@@ -3782,8 +2636,8 @@ export default function App() {
                             model_name: preset.name,
                             worker_type: preset.role,
                             vram_required_mb: preset.vram,
-                            ram_required_mb: preset.vram * 2,
-                            capabilities: preset.role === 'coder' ? 'python_sandbox, sql_synthesis' : 'deep_reasoning, scada_triage'
+                            ram_required_mb: 65536,
+                            capabilities: preset.role === 'coding' ? 'python_sandbox, sql_synthesis, plc_scada' : 'deep_reasoning, tool_calling, scada_triage'
                           })}
                           className="px-2 py-0.5 text-[9px] bg-[#f5f4ef] hover:bg-[#ffe600] border border-black font-bold uppercase transition-all cursor-pointer"
                         >
@@ -3800,7 +2654,7 @@ export default function App() {
                         type="text"
                         value={newModelForm.model_id}
                         onChange={(e) => setNewModelForm({ ...newModelForm, model_id: e.target.value })}
-                        placeholder="e.g. deepseek-r1:1.5b, qwen2.5-coder:7b"
+                        placeholder="e.g. qwen3-next:80b, qwen3-coder-next, qwen3:32b"
                         className="w-full px-3 py-2 bg-white border-2 border-black font-mono font-bold shadow-[2px_2px_0px_#000000] outline-none"
                         required
                       />
@@ -3812,7 +2666,7 @@ export default function App() {
                         type="text"
                         value={newModelForm.model_name}
                         onChange={(e) => setNewModelForm({ ...newModelForm, model_name: e.target.value })}
-                        placeholder="e.g. DeepSeek-R1-Distill-1.5B"
+                        placeholder="e.g. Qwen3-Next-80B-A3B-Instruct-Q4_K_M"
                         className="w-full px-3 py-2 bg-white border-2 border-black font-mono font-bold shadow-[2px_2px_0px_#000000] outline-none"
                       />
                     </div>
@@ -3825,9 +2679,14 @@ export default function App() {
                           onChange={(e) => setNewModelForm({ ...newModelForm, worker_type: e.target.value })}
                           className="w-full px-3 py-2 bg-white border-2 border-black font-mono font-bold shadow-[2px_2px_0px_#000000] outline-none cursor-pointer"
                         >
+                          <option value="general">general</option>
                           <option value="reasoning">reasoning</option>
-                          <option value="coder">coder</option>
+                          <option value="coding">coding</option>
+                          <option value="document">document</option>
                           <option value="vision">vision</option>
+                          <option value="pro_reasoning">pro_reasoning</option>
+                          <option value="organizer">organizer</option>
+                          <option value="coder">coder</option>
                           <option value="planner">planner</option>
                           <option value="general_chat">general_chat</option>
                         </select>
@@ -3907,7 +2766,7 @@ export default function App() {
                   </div>
 
                   <p className="text-xs text-slate-600 font-bold shrink-0">
-                    Verified open-weight industrial models optimized for 8GB edge workstations. Click install to add directly to the active registry.
+                    Verified open-weight corporate LLMs optimized for on-premise enterprise compute. Click install to add directly to the active registry.
                   </p>
 
                   <div className="flex-1 overflow-y-auto space-y-3 pr-1">
@@ -3974,53 +2833,203 @@ export default function App() {
               <h2 className="text-xs font-bold text-slate-700 mb-3 flex items-center"><Shield className="w-3.5 h-3.5 mr-1.5 text-sky-500" />Security Constraints</h2>
               <div className="space-y-3 text-xs">
                 <div className="flex justify-between items-center border-b border-slate-200/50 pb-2"><div><span className="font-semibold text-slate-600">Air-Gapped Mode</span><p className="text-[10px] text-slate-400">Zero external network egress enforced.</p></div><span className="text-[10px] bg-emerald-100 text-emerald-600 font-bold px-2 py-0.5 rounded">ACTIVE</span></div>
-                <div className="flex justify-between items-center border-b border-slate-200/50 pb-2"><div><span className="font-semibold text-slate-600">Role-Based Access Control</span><p className="text-[10px] text-slate-400">Plant hierarchy authorization.</p></div><span className="text-[10px] bg-emerald-100 text-emerald-600 font-bold px-2 py-0.5 rounded">ACTIVE</span></div>
+                <div className="flex justify-between items-center border-b border-slate-200/50 pb-2"><div><span className="font-semibold text-slate-600">Role-Based Access Control</span><p className="text-[10px] text-slate-400">Corporate governance &amp; DLP authorization.</p></div><span className="text-[10px] bg-emerald-100 text-emerald-600 font-bold px-2 py-0.5 rounded">ACTIVE</span></div>
                 <div className="flex justify-between items-center"><div><span className="font-semibold text-slate-600">Scary Command Protection</span><p className="text-[10px] text-slate-400">Database deletion and destructive commands blocked.</p></div><span className="text-[10px] bg-emerald-100 text-emerald-600 font-bold px-2 py-0.5 rounded">ENFORCED</span></div>
               </div>
             </section>
           </div>
         )}
 
-        {/* Antigravity-Style Folder Picker Modal Fallback */}
-        {folderInputModalOpen && (
-          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-            <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-indigo-700 font-bold text-sm">
-                  <FolderOpen className="w-5 h-5 text-indigo-600" />
-                  <span>Open Workspace Folder</span>
+        {/* ══════════════════════════════════════════════════════════════
+            REAL-TIME LIVE HARDWARE TELEMETRY & VRAM OSCILLOSCOPE MODAL
+        ══════════════════════════════════════════════════════════════ */}
+        {isTelemetryModalOpen && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="max-w-3xl w-full bg-white border-[3px] border-black shadow-[8px_8px_0px_#000000] p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b-2 border-black pb-3">
+                <div className="flex items-center space-x-2">
+                  <div className="p-1.5 bg-[#00e676] border-2 border-black shadow-[2px_2px_0px_#000000]">
+                    <Activity className="w-5 h-5 text-black" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-black font-mono text-black uppercase tracking-wider flex items-center space-x-2">
+                      <span>LIVE HARDWARE & VRAM TELEMETRY</span>
+                      <span className="flex items-center space-x-1 text-[10px] bg-[#00e676] px-1.5 py-0.5 border border-black">
+                        <span className="w-1.5 h-1.5 bg-black rounded-full animate-ping" />
+                        <span>1000ms STREAM</span>
+                      </span>
+                    </h2>
+                    <p className="text-xs text-slate-600 font-mono">
+                      {liveTelemetry?.device_name || systemStatus?.hardware?.device_name || 'NVIDIA GB10'} · Driver: {liveTelemetry?.driver_version || systemStatus?.hardware?.driver_version || '580.173'} · CUDA CC {liveTelemetry?.compute_cap || systemStatus?.hardware?.compute_cap || '12.1'}
+                    </p>
+                  </div>
                 </div>
-                <button onClick={() => setFolderInputModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+
+                <button
+                  onClick={() => setIsTelemetryModalOpen(false)}
+                  className="p-1.5 bg-white hover:bg-[#ff3366] text-black hover:text-white border-2 border-black shadow-[2px_2px_0px_#000000] cursor-pointer transition-colors"
+                >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Enter an absolute path or relative folder directory to open in Sovereign Studio (just like Antigravity IDE):
-              </p>
-              <input
-                type="text"
-                value={manualFolderPath}
-                onChange={(e) => setManualFolderPath(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleApplyManualFolder(); }}
-                placeholder="e.g. c:/AI/Locall-Agentic-AI-Workbench/backend"
-                className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg outline-none font-mono"
-                autoFocus
-              />
-              <div className="flex items-center justify-end space-x-2 pt-2">
+
+              {/* VRAM Main Oscilloscope Chart */}
+              <div className="p-4 bg-[#f5f4ef] border-2 border-black shadow-[3px_3px_0px_#000000] space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono font-black text-black uppercase">
+                  <div className="flex items-center space-x-1.5">
+                    <Gauge className="w-4 h-4 text-black" />
+                    <span>REAL-TIME VRAM OSCILLOSCOPE (30-SECOND ROLLING WINDOW)</span>
+                  </div>
+                  <span className="text-[11px] bg-black text-[#00e676] px-2 py-0.5 font-mono">
+                    {currentLiveVramPct}% CAPACITY ALLOCATED
+                  </span>
+                </div>
+
+                <VramSparkline history={telemetryHistory} height={70} strokeColor="#000000" fillColor="#00e676" />
+              </div>
+
+              {/* Key Metrics Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+                {/* VRAM Used */}
+                <div className="p-3 bg-white border-2 border-black shadow-[2px_2px_0px_#000000]">
+                  <span className="text-[10px] text-slate-500 font-black uppercase block">VRAM ALLOCATED</span>
+                  <div className="text-lg font-black text-black">
+                    {(currentLiveVramUsed / 1024).toFixed(1)}{' '}
+                    <span className="text-xs text-slate-500 font-normal">/ {(currentLiveVramTotal / 1024).toFixed(1)} GB</span>
+                  </div>
+                  <div className="text-[10px] text-slate-600 font-bold mt-1">
+                    {currentLiveVramUsed.toLocaleString()} MB ({currentLiveVramPct}%)
+                  </div>
+                </div>
+
+                {/* VRAM Free */}
+                <div className="p-3 bg-white border-2 border-black shadow-[2px_2px_0px_#000000]">
+                  <span className="text-[10px] text-slate-500 font-black uppercase block">FREE VRAM HEADROOM</span>
+                  <div className="text-lg font-black text-[#00e676]">
+                    {(currentLiveVramFree / 1024).toFixed(1)}{' '}
+                    <span className="text-xs text-slate-500 font-normal">GB</span>
+                  </div>
+                  <div className="text-[10px] text-slate-600 font-bold mt-1">
+                    {currentLiveVramFree.toLocaleString()} MB available
+                  </div>
+                </div>
+
+                {/* GPU Core & Thermals */}
+                <div className="p-3 bg-white border-2 border-black shadow-[2px_2px_0px_#000000]">
+                  <span className="text-[10px] text-slate-500 font-black uppercase block">GPU CORE & TEMP</span>
+                  <div className="text-lg font-black text-black flex items-baseline space-x-1.5">
+                    <span>{currentGpuUtil}%</span>
+                    <span className="text-xs text-slate-400">·</span>
+                    <span className={currentGpuTemp > 75 ? 'text-[#ff3366]' : 'text-black'}>{currentGpuTemp}°C</span>
+                  </div>
+                  <div className="text-[10px] text-slate-600 font-bold mt-1">
+                    Power: {currentPower}W
+                  </div>
+                </div>
+
+                {/* System RAM */}
+                <div className="p-3 bg-white border-2 border-black shadow-[2px_2px_0px_#000000]">
+                  <span className="text-[10px] text-slate-500 font-black uppercase block">SYSTEM RAM</span>
+                  <div className="text-lg font-black text-black">
+                    {(currentRamUsed / 1024).toFixed(1)}{' '}
+                    <span className="text-xs text-slate-500 font-normal">/ {(currentRamTotal / 1024).toFixed(1)} GB</span>
+                  </div>
+                  <div className="text-[10px] text-slate-600 font-bold mt-1">
+                    {currentRamPct}% RAM · CPU {currentCpuPct}%
+                  </div>
+                </div>
+              </div>
+
+              {/* Active GPU Compute Processes */}
+              <div className="border-2 border-black">
+                <div className="bg-black text-[#ffe600] px-3 py-1.5 font-mono text-xs font-black uppercase flex items-center justify-between">
+                  <span className="flex items-center space-x-1.5">
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>ACTIVE GPU COMPUTE PROCESSES ({liveTelemetry?.active_processes?.length || 0})</span>
+                  </span>
+                  <span className="text-[10px] text-slate-300">NVIDIA CUDA DRIVER PID LEDGER</span>
+                </div>
+
+                {liveTelemetry?.active_processes && liveTelemetry.active_processes.length > 0 ? (
+                  <div className="max-h-40 overflow-y-auto">
+                    <table className="w-full text-left font-mono text-xs">
+                      <thead className="bg-[#f5f4ef] border-b border-black text-[10px] font-black uppercase text-black">
+                        <tr>
+                          <th className="px-3 py-1.5">PID</th>
+                          <th className="px-3 py-1.5">PROCESS NAME</th>
+                          <th className="px-3 py-1.5 text-right">GPU MEMORY USAGE</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-black/10">
+                        {liveTelemetry.active_processes.map((proc, idx) => (
+                          <tr key={idx} className="hover:bg-[#ffe600]/20">
+                            <td className="px-3 py-1.5 font-bold">{proc.pid}</td>
+                            <td className="px-3 py-1.5 text-slate-700">{proc.name}</td>
+                            <td className="px-3 py-1.5 text-right font-black text-black">
+                              {proc.used_memory_mb} MB ({(proc.used_memory_mb / 1024).toFixed(2)} GB)
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-3 text-xs font-mono text-slate-500 text-center bg-white">
+                    No active non-host compute processes registered.
+                  </div>
+                )}
+              </div>
+
+              {/* Model Residency Breakdown */}
+              <div className="border-2 border-black">
+                <div className="bg-[#ffe600] text-black px-3 py-1.5 font-mono text-xs font-black uppercase flex items-center justify-between border-b-2 border-black">
+                  <span>SPECIALIST WORKER RESIDENCY & VRAM FOOTPRINT</span>
+                  <span className="text-[10px]">ORGANIZER 500M + 70B/80B CLUSTER</span>
+                </div>
+                <div className="p-3 bg-white grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-xs">
+                  {models.map((m, idx) => (
+                    <div key={idx} className="p-2 border border-black flex items-center justify-between">
+                      <div>
+                        <div className="font-black text-black uppercase flex items-center space-x-1.5">
+                          <span className={`w-2 h-2 rounded-full ${m.is_loaded ? 'bg-[#00e676]' : 'bg-slate-300'}`} />
+                          <span>{m.worker_type}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate max-w-[190px]">{m.model_name}</div>
+                      </div>
+                      <div className="text-right">
+                        <span className={`text-[9px] font-black px-1.5 py-0.5 border border-black uppercase ${
+                          m.is_loaded ? 'bg-[#00e676] text-black' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {m.is_loaded ? 'RESIDENT' : 'COLD'}
+                        </span>
+                        <div className="text-[10px] font-black text-black mt-0.5">
+                          {(m.vram_required_mb / 1024).toFixed(1)} GB
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-between pt-2 border-t-2 border-black text-xs font-mono">
+                <span className="text-slate-500 text-[11px]">
+                  Telemetry Latency: {liveTelemetry?.latency_ms ?? 220}ms · Zero Telemetry Egress
+                </span>
                 <button
-                  onClick={() => setFolderInputModalOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  onClick={() => setIsTelemetryModalOpen(false)}
+                  className="px-4 py-1.5 bg-black hover:bg-[#ffe600] text-white hover:text-black font-black uppercase border-2 border-black shadow-[2px_2px_0px_#000000] cursor-pointer transition-colors"
                 >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleApplyManualFolder}
-                  className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer"
-                >
-                  Open in IDE
+                  Close
                 </button>
               </div>
-            </div>
+            </motion.div>
           </div>
         )}
       </main>

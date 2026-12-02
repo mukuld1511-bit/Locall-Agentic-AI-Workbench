@@ -62,7 +62,7 @@ fi
 # Detect Local IP address for LAN access
 HOST_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1")
 
-# Clean existing processes on ports 8088 and 3000 if lingering
+# Clean existing processes on ports 8088 and 3088 if lingering
 kill_port() {
     local port=$1
     local pid=$(lsof -t -i :"$port" 2>/dev/null || true)
@@ -71,8 +71,9 @@ kill_port() {
         kill -9 "$pid" 2>/dev/null || true
     fi
 }
+FRONTEND_PORT="${FRONTEND_PORT:-3088}"
 kill_port 8088
-kill_port 3000
+kill_port "$FRONTEND_PORT"
 
 # ─── PROCESS SHUTDOWN TRAP ───
 cleanup() {
@@ -108,8 +109,8 @@ for i in {1..20}; do
 done
 
 # ─── 2. LAUNCH PRODUCTION FRONTEND & SCADA DECK ───
-echo -e "${C_CYAN}[*] Starting Production Web Server on 0.0.0.0:3000...${C_RESET}"
-npx vite preview --host 0.0.0.0 --port 3000 > logs/frontend_dgx.log 2>&1 &
+echo -e "${C_CYAN}[*] Starting Production Web Server on 0.0.0.0:${FRONTEND_PORT}...${C_RESET}"
+npx vite preview --host 0.0.0.0 --port "${FRONTEND_PORT}" > logs/frontend_dgx.log 2>&1 &
 FRONTEND_PID=$!
 
 sleep 1.5
@@ -118,7 +119,7 @@ echo -e "\n${C_BOLD}${C_GREEN}════════════════�
 echo -e "${C_BOLD}${C_GREEN}  🚀 SOVEREIGN WORKBENCH IS RUNNING ON DGX SPARK!${C_RESET}"
 echo -e "${C_BOLD}${C_GREEN}═══════════════════════════════════════════════════════════════════${C_RESET}"
 echo -e ""
-echo -e "  🌐 ${C_BOLD}Web GUI Console:${C_RESET}     ${C_CYAN}http://${HOST_IP}:3000${C_RESET}  (Local: http://localhost:3000)"
+echo -e "  🌐 ${C_BOLD}Web GUI Console:${C_RESET}     ${C_CYAN}http://${HOST_IP}:${FRONTEND_PORT}${C_RESET}  (Local: http://localhost:${FRONTEND_PORT})"
 echo -e "  ⚡ ${C_BOLD}Sovereign REST API:${C_RESET}  ${C_CYAN}http://${HOST_IP}:8088${C_RESET}  (Swagger Docs: http://${HOST_IP}:8088/docs)"
 echo -e "  📊 ${C_BOLD}Apache Spark UI:${C_RESET}     ${C_CYAN}http://${HOST_IP}:4040${C_RESET}  (Active during batch jobs)"
 echo -e ""

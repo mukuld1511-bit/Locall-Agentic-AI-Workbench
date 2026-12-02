@@ -1,0 +1,22 @@
+Message-ID:
+ <179610796408.392401.10088858625358532669.MAIL-1004@apexcorp.local>
+Date: Tue, 01 Dec 2026 06:52:44 +0000
+From: hr@apexcorp.local
+To: admin@apexcorp.local, manager_202@apexcorp.local
+Subject: Q1 Corporate Onboarding Cohort & RBAC Provisioning List
+X-Sovereign-Mail-Engine: Scratch-RFC5322-v1
+X-DLP-Status: INTERNAL_CLEARED
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+X-Sovereign-SHA256:
+ 6da9a4b8e4625d3740eb5bd6a5b158a08d165ae976aa0f32f927d266aeaddbc7
+
+Hi Admin & Engineering Leads,
+
+We have 6 incoming analysts & engineers joining on January 5. Please ensure s=
+tandard GRADE_1 read-only provisioning initially, followed by Security Compli=
+ance training before enabling GRADE_2 mail send permissions.
+
+Warm regards,
+Priya Kapoor

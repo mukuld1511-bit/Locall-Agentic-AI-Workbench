@@ -80,7 +80,7 @@ class PipelineRunOptimizer:
 
     def profile_and_optimize(
         self,
-        task_type: str = "industrial_sovereign_pipeline",
+        task_type: str = "corporate_sovereign_pipeline",
         apply_to_runtime: bool = True,
     ) -> OptimizedPipelinePlan:
         """Executes a one-time optimization pass against on-device hardware constraints."""
@@ -111,13 +111,26 @@ class PipelineRunOptimizer:
             os_reserve = 1500
             hard_ceiling = total_vram - os_reserve
             tier = "PROSUMER_12_16GB"
-        else:
+        elif total_vram < 48000:
             os_reserve = 2048
             hard_ceiling = total_vram - os_reserve
             tier = "ENTERPRISE_24GB_PLUS"
+        else:
+            os_reserve = 4096
+            hard_ceiling = total_vram - os_reserve
+            tier = "ENTERPRISE_128GB_DGX"
 
         # 2. Determine Optimal Quantization & Execution Strategy
-        if tier in ["ENTERPRISE_24GB_PLUS"]:
+        if tier == "ENTERPRISE_128GB_DGX":
+            quant = "Q4_K_M"
+            exec_strategy = "CONCURRENT_MULTI_MODEL"
+            max_ctx = 65536
+            rec_ctx = 32768
+            hot_swap_ms = 0.0
+            organizer_vram = 1200   # Custom fine-tuned Organizer-500M-Corporate-v1 (resident)
+            worker_vram = 50000     # Heavy 70B/80B specialist core routed by Organizer
+            n_gpu_layers = 80
+        elif tier in ["ENTERPRISE_24GB_PLUS"]:
             quant = "Q8_0"
             exec_strategy = "CONCURRENT_MULTI_MODEL"
             max_ctx = 32768
@@ -175,21 +188,49 @@ class PipelineRunOptimizer:
             n_gpu_layers = 0
 
         # 3. Calculate KV-Cache Memory Footprint
-        # Formula for Qwen2.5-3B (28 layers, 2 GQA KV heads, 128 head dim, 2 bytes/elem FP16):
-        # 2 * 28 * 2 * 128 * 2 bytes = 28,672 bytes/token = 0.02734 MB/token
-        bytes_per_token = 2 * 28 * 2 * 128 * 2
-        kv_cache_rec_mb = round((rec_ctx * bytes_per_token) / (1024 * 1024), 2)
-        scratch_workspace_mb = 250
-
-        # Peak concurrent active VRAM during execution
-        if exec_strategy == "CONCURRENT_MULTI_MODEL":
-            # Organizer + 2 concurrent specialist models
-            peak_vram = organizer_vram + (worker_vram * 2) + int(kv_cache_rec_mb * 2) + scratch_workspace_mb
-        elif exec_strategy == "SERIAL_HOT_SWAP_MMAP":
-            # Organizer + 1 active resident specialist model
-            peak_vram = organizer_vram + worker_vram + int(kv_cache_rec_mb) + scratch_workspace_mb
+        if tier == "ENTERPRISE_128GB_DGX":
+            # Formula for 70B/72B (80 layers, 8 GQA KV heads, 128 head dim, 2 bytes FP16)
+            bytes_per_token = 2 * 80 * 8 * 128 * 2
+            kv_cache_rec_mb = round((rec_ctx * bytes_per_token) / (1024 * 1024), 2)
+            scratch_workspace_mb = 1024
+            peak_vram = min(
+                hard_ceiling,
+                organizer_vram + worker_vram + int(kv_cache_rec_mb) + scratch_workspace_mb,
+            )
+            primary_stage_name = "Intent & RBAC Gateway (Custom 500M Organizer)"
+            primary_stage_model = "Organizer-500M-Corporate-v1"
+            worker_stage_name = "80B/70B Specialist Core (Qwen3 / Llama-3.3)"
+            worker_stage_model = f"Qwen3-Next-80B / Qwen3-Coder / Llama3.3-70B ({quant})"
+            total_worker_layers = 80
+            org_seg_label = "500M Custom Organizer"
+            worker_seg_label = "Active 70B/80B Specialist"
+            org_seg_desc = "Custom Fine-Tuned Organizer-500M-Corporate-v1 (Permanent Resident Router)"
+            worker_seg_desc = f"Auto-Routed Heavy Worker ({quant}, 80/80 GPU Layers, 128K-256K Ctx)"
         else:
-            peak_vram = min(hard_ceiling, organizer_vram + int(kv_cache_rec_mb))
+            # Formula for Qwen2.5-3B (28 layers, 2 GQA KV heads, 128 head dim, 2 bytes/elem FP16):
+            # 2 * 28 * 2 * 128 * 2 bytes = 28,672 bytes/token = 0.02734 MB/token
+            bytes_per_token = 2 * 28 * 2 * 128 * 2
+            kv_cache_rec_mb = round((rec_ctx * bytes_per_token) / (1024 * 1024), 2)
+            scratch_workspace_mb = 250
+
+            # Peak concurrent active VRAM during execution
+            if exec_strategy == "CONCURRENT_MULTI_MODEL":
+                # Organizer + 2 concurrent specialist models
+                peak_vram = organizer_vram + (worker_vram * 2) + int(kv_cache_rec_mb * 2) + scratch_workspace_mb
+            elif exec_strategy == "SERIAL_HOT_SWAP_MMAP":
+                # Organizer + 1 active resident specialist model
+                peak_vram = organizer_vram + worker_vram + int(kv_cache_rec_mb) + scratch_workspace_mb
+            else:
+                peak_vram = min(hard_ceiling, organizer_vram + int(kv_cache_rec_mb))
+            primary_stage_name = "Intent & RBAC Gateway"
+            primary_stage_model = "Organizer-500M-Corporate-v1"
+            worker_stage_name = "Specialist 3B Neural Core (Coder/Vision/Base)"
+            worker_stage_model = f"Qwen2.5-3B-{quant}"
+            total_worker_layers = 28
+            org_seg_label = "500M Organizer"
+            worker_seg_label = "Active 3B Specialist"
+            org_seg_desc = "Permanent Gating & Contextual RBAC (Sub-32ms)"
+            worker_seg_desc = f"Resident Worker ({quant} Quantized, 28/28 GPU Layers)"
 
         guaranteed_headroom = max(0, hard_ceiling - peak_vram)
         oom_prob = 0.0000
@@ -214,21 +255,21 @@ class PipelineRunOptimizer:
             ),
             StageMemoryAllocation(
                 stage_id=1,
-                stage_name="Intent & RBAC Gateway",
-                model_name="Organizer-500M-Industrial-v1",
-                quantization="FP16/INT8",
+                stage_name=primary_stage_name,
+                model_name=primary_stage_model,
+                quantization="BF16 (Custom SFT)" if tier == "ENTERPRISE_128GB_DGX" else quant,
                 weight_vram_mb=organizer_vram,
-                kv_cache_vram_mb=64,
-                scratch_vram_mb=100,
-                total_stage_vram_mb=organizer_vram + 164,
-                n_gpu_layers=n_gpu_layers,
-                total_layers=12,
+                kv_cache_vram_mb=128 if tier == "ENTERPRISE_128GB_DGX" else 64,
+                scratch_vram_mb=128 if tier == "ENTERPRISE_128GB_DGX" else 100,
+                total_stage_vram_mb=organizer_vram + (256 if tier == "ENTERPRISE_128GB_DGX" else 164),
+                n_gpu_layers=24 if tier == "ENTERPRISE_128GB_DGX" else n_gpu_layers,
+                total_layers=24 if tier == "ENTERPRISE_128GB_DGX" else total_worker_layers,
                 residency_policy="PERMANENT_RESIDENT",
             ),
             StageMemoryAllocation(
                 stage_id=2,
                 stage_name="Deterministic VRAM Memory Bus",
-                model_name="PCIe Gen4 Zero-Copy mmap Controller",
+                model_name="NVLink / Unified Memory Zero-Copy Bus",
                 quantization="N/A",
                 weight_vram_mb=0,
                 kv_cache_vram_mb=0,
@@ -240,15 +281,15 @@ class PipelineRunOptimizer:
             ),
             StageMemoryAllocation(
                 stage_id=3,
-                stage_name="Specialist 3B Neural Core (Coder/Vision/Base)",
-                model_name=f"Qwen2.5-3B-{quant}",
+                stage_name=worker_stage_name,
+                model_name=worker_stage_model,
                 quantization=quant,
                 weight_vram_mb=worker_vram,
                 kv_cache_vram_mb=int(kv_cache_rec_mb),
                 scratch_vram_mb=scratch_workspace_mb,
                 total_stage_vram_mb=worker_vram + int(kv_cache_rec_mb) + scratch_workspace_mb,
                 n_gpu_layers=n_gpu_layers,
-                total_layers=28,
+                total_layers=total_worker_layers,
                 residency_policy="ON_DEMAND_HOT_SWAP" if "SERIAL" in exec_strategy else "PERMANENT_RESIDENT",
             ),
             StageMemoryAllocation(
@@ -286,21 +327,21 @@ class PipelineRunOptimizer:
                 "size_mb": os_reserve,
                 "color": "#6E6B65",
                 "percent": round((os_reserve / total_vram) * 100, 1),
-                "description": "Windows DWM, Display Driver, Background Buffers",
+                "description": "Display Driver, Linux/CUDA Kernel, Background Buffers",
             },
             {
-                "label": "500M Organizer",
+                "label": org_seg_label,
                 "size_mb": organizer_vram,
                 "color": "#C4841D",
                 "percent": round((organizer_vram / total_vram) * 100, 1),
-                "description": "Permanent Gating & Contextual RBAC (Sub-32ms)",
+                "description": org_seg_desc,
             },
             {
-                "label": "Active 3B Specialist",
+                "label": worker_seg_label,
                 "size_mb": worker_vram,
                 "color": "#D97757",
                 "percent": round((worker_vram / total_vram) * 100, 1),
-                "description": f"Resident Worker ({quant} Quantized, 28/28 GPU Layers)",
+                "description": worker_seg_desc,
             },
             {
                 "label": "GQA KV-Cache",
@@ -408,15 +449,17 @@ OPTIMIZER = PipelineRunOptimizer()
 
 
 def get_current_optimizer_plan() -> Dict[str, Any]:
-    """Retrieves current or freshly computed pipeline optimizer plan."""
+    """Retrieves current or freshly computed pipeline optimizer plan matching current hardware."""
     manifest_path = Path(__file__).resolve().parent.parent.parent.parent / "data" / "pipeline_optimizer_profile.json"
     if manifest_path.exists():
         try:
             with open(manifest_path, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+                if data.get("hardware_device") == OPTIMIZER.hardware.device_name:
+                    return data
         except Exception:
             pass
-    # Compute on the fly
+    # Compute on the fly and persist
     return OPTIMIZER.profile_and_optimize(apply_to_runtime=True).to_dict()
 
 
